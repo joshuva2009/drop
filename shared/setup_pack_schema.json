@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://drop.app/schemas/setup_pack_schema.json",
+  "title": "Drop Unified Setup Pack Schema (Windows + Mobile)",
+  "type": "object",
+  "required": ["slug", "title", "category", "skin", "platforms"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "slug": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "edition": { "type": "string" },
+    "title": { "type": "string" },
+    "subtitle": { "type": "string" },
+    "category": {
+      "type": "string",
+      "enum": ["Mono", "Play", "Focus", "Study", "Minimal"]
+    },
+    "skin": {
+      "type": "string",
+      "enum": ["mono", "play"]
+    },
+    "accent_color": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "is_official": { "type": "boolean", "default": true },
+    "fps": { "type": "integer", "enum": [30, 60], "default": 30 },
+    "quotes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "included_widgets": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "platforms": {
+      "type": "object",
+      "properties": {
+        "desktop": {
+          "type": "object",
+          "properties": {
+            "aspect": { "type": "string", "const": "16:9" },
+            "resolution": { "type": "string", "default": "1920x1080" },
+            "video_url": { "type": "string", "format": "uri" },
+            "pc_video_ultra_url": { "type": "string", "format": "uri" },
+            "pc_video_hevc10_url": { "type": "string", "format": "uri" },
+            "pc_video_av1_url": { "type": "string", "format": "uri" },
+            "still_url": { "type": "string", "format": "uri" },
+            "size_mb": { "type": "number" },
+            "sha256": { "type": "string" }
+          }
+        },
+        "mobile": {
+          "type": "object",
+          "properties": {
+            "aspect": { "type": "string", "const": "9:16" },
+            "video_url": { "type": "string", "format": "uri" },
+            "still_url": { "type": "string", "format": "uri" },
+            "size_mb": { "type": "number" }
+          }
+        }
+      }
+    }
+  }
+}

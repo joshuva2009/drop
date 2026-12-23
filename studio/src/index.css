@@ -1,0 +1,142 @@
+@import "@fontsource/geist-sans/400.css";
+@import "@fontsource/geist-sans/500.css";
+@import "@fontsource/geist-sans/600.css";
+@import "@fontsource/geist-sans/700.css";
+@import "@fontsource/geist-mono/400.css";
+@import "@fontsource/geist-mono/500.css";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "SF Pro Display", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Geist Sans", "Geist", "Inter", "Segoe UI Variable", system-ui, sans-serif;
+  --font-mono: "SF Mono", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: dark;
+  --drop-bg: #09090b;
+  --drop-sidebar: #0d0d10;
+  --drop-stage: #111115;
+  --drop-pill-active: #1a1a1f;
+  --drop-border: rgba(255, 255, 255, 0.07);
+  --drop-text-primary: #f4f4f5;
+  --drop-text-secondary: #8e8e96;
+  --drop-text-kicker: #686870;
+  background-color: var(--drop-bg);
+  color: var(--drop-text-primary);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--drop-bg);
+  color: var(--drop-text-primary);
+  font-family: var(--font-sans);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums,
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Native studio dot-grid for widget layout stage */
+.studio-dot-grid {
+  background-color: #111115;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Smoked translucent surface for previews */
+.smoked-glass {
+  background: rgba(17, 17, 21, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Calm Linear / macOS motion primitives */
+@keyframes dropPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dropDrawerRight {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes dropModalPop {
+  from {
+    opacity: 0;
+    transform: scale(0.985) translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: dropPageEnter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-drawer-right {
+  animation: dropDrawerRight 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-pop {
+  animation: dropModalPop 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter,
+  .animate-drawer-right,
+  .animate-modal-pop {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Subtle custom dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.24);
+}

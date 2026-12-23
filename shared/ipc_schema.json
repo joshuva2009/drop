@@ -1,0 +1,373 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://drop.app/schemas/ipc_schema.json",
+  "title": "Drop Core Named Pipe IPC Protocol",
+  "description": "Newline-delimited UTF-8 JSON commands and responses over \\\\.\\pipe\\drop_core_ipc",
+  "type": "object",
+  "required": ["id", "cmd"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Client-generated request correlation ID"
+    },
+    "cmd": {
+      "type": "string",
+      "enum": [
+        "set_wallpaper",
+        "set_monitor_mode",
+        "set_playback_rate",
+        "set_playlist",
+        "next_wallpaper",
+        "prev_wallpaper",
+        "set_hotkeys_enabled",
+        "pause",
+        "resume",
+        "set_auto_pause",
+        "mount_widget",
+        "unmount_widget",
+        "reload_widget",
+        "set_widgets_locked",
+        "set_pack_context",
+        "set_launch_at_startup",
+        "set_island_config",
+        "island_toggle_expand",
+        "island_alert",
+        "get_clipboard_history",
+        "clipboard_action",
+        "toggle_mic_mute",
+        "set_system_audio",
+        "set_brightness",
+        "media_action",
+        "save_profile",
+        "apply_profile",
+        "delete_profile",
+        "list_profiles",
+        "export_backup",
+        "import_backup",
+        "shelf_add_file",
+        "shelf_remove",
+        "shelf_clear",
+        "shelf_list",
+        "shelf_pin_clipboard",
+        "beam_start",
+        "beam_stop",
+        "beam_approve",
+        "beam_deny",
+        "beam_status",
+        "reminder_add",
+        "reminder_list",
+        "reminder_complete",
+        "reminder_snooze",
+        "reminder_delete",
+        "timer_action",
+        "stopwatch_action",
+        "agent_report",
+        "agent_clear",
+        "agent_list",
+        "agent_focus",
+        "set_agent_hub_config",
+        "game_strip_toggle",
+        "set_game_strip_config",
+        "set_widget_providers_config",
+        "notify_push",
+        "notify_list",
+        "notify_dismiss",
+        "notify_clear",
+        "set_notifications_config",
+        "web_drawer_open",
+        "web_drawer_close",
+        "web_drawer_toggle",
+        "set_web_drawer_config",
+        "progress_report",
+        "progress_clear",
+        "set_stream_tools_config",
+        "obs_record_toggle",
+        "obs_record_pause",
+        "obs_stream_toggle",
+        "set_taskbar_config",
+        "translucent_tb_preset",
+        "taskbar_set_alignment",
+        "taskbar_set_autohide",
+        "taskbar_restore_native",
+        "start_menu_toggle",
+        "start_search",
+        "start_launch",
+        "power_mode_set",
+        "audio_list_devices",
+        "audio_set_default_device",
+        "audio_test_chime",
+        "capture_screenshot",
+        "capture_record_toggle",
+        "island_set_quick_app",
+        "island_remove_quick_app",
+        "clipboard_add_snippet",
+        "clipboard_delete_snippet",
+        "bento_drag_mount",
+        "bento_toggle_todo",
+        "bento_add_todo",
+        "playtime_get",
+        "playtime_reset",
+        "social_update",
+        "set_font_family",
+        "get_stats",
+        "shutdown"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "set_wallpaper": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": { "type": "string" },
+        "monitor_id": { "type": "string" },
+        "scaling": { "type": "string", "enum": ["fill", "fit"], "default": "fill" },
+        "fps": { "type": "integer", "enum": [30, 60], "default": 60 },
+        "muted": { "type": "boolean", "default": true }
+      }
+    },
+    "set_monitor_mode": {
+      "type": "object",
+      "required": ["mode"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["per_monitor", "clone", "span"] }
+      }
+    },
+    "set_playback_rate": {
+      "type": "object",
+      "required": ["rate"],
+      "properties": {
+        "rate": { "type": "number", "minimum": 0.5, "maximum": 1.5 }
+      }
+    },
+    "set_playlist": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "interval_minutes": { "type": "integer", "minimum": 0 },
+        "shuffle": { "type": "boolean" },
+        "items": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "current_index": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "set_hotkeys_enabled": {
+      "type": "object",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" }
+      }
+    },
+    "set_auto_pause": {
+      "type": "object",
+      "properties": {
+        "fullscreen_or_maximized": { "type": "boolean" },
+        "auto_pause_mode": { "type": "string", "enum": ["any_window", "maximized_or_fullscreen", "fullscreen_only"] },
+        "battery": { "type": "boolean" },
+        "session_locked": { "type": "boolean" },
+        "cold_pause_sec": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "mount_widget": {
+      "type": "object",
+      "required": ["widget_id"],
+      "properties": {
+        "widget_id": { "type": "string" },
+        "manifest_path": { "type": "string" },
+        "x": { "type": "integer" },
+        "y": { "type": "integer" },
+        "skin": { "type": "string", "enum": ["mono", "play"] },
+        "surface": { "type": "string", "enum": ["obsidian", "smoke", "paper"] },
+        "palette": { "type": "string" },
+        "shape": { "type": "string", "enum": ["pill", "scallop", "soft"] }
+      }
+    },
+    "unmount_widget": {
+      "type": "object",
+      "required": ["widget_id"],
+      "properties": {
+        "widget_id": { "type": "string" }
+      }
+    },
+    "reload_widget": {
+      "type": "object",
+      "required": ["widget_id"],
+      "properties": {
+        "widget_id": { "type": "string" }
+      }
+    },
+    "set_widgets_locked": {
+      "type": "object",
+      "required": ["locked"],
+      "properties": {
+        "locked": { "type": "boolean" }
+      }
+    },
+    "set_pack_context": {
+      "type": "object",
+      "properties": {
+        "pack_id": { "type": "string" },
+        "title": { "type": "string" },
+        "accent_color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "quotes": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "countdown_label": { "type": "string" },
+        "countdown_date": { "type": "string", "format": "date" }
+      }
+    },
+    "set_launch_at_startup": {
+      "type": "object",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" }
+      }
+    },
+    "set_island_config": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "style": { "type": "string", "enum": ["notch", "pill", "line"] },
+        "theme": { "type": "string", "enum": ["obsidian", "graphite", "liquid_glass", "clear_glass", "textured_glass", "acrylic", "aero", "clear", "midnight", "titanium", "forest", "sunset", "glass", "rose", "peach", "sakura", "paper", "play", "sync"] },
+        "scrubber_style": { "type": "string", "enum": ["waveform", "bar", "dots"] },
+        "resting_music_style": { "type": "string", "enum": ["vinyl", "waveform"] },
+        "motion_mode": { "type": "string", "enum": ["fluid", "balanced", "battery_saver"] },
+        "acrylic_backdrop": { "type": "boolean" },
+        "hide_on_fullscreen": { "type": "boolean" },
+        "smart_dodge": { "type": "boolean" },
+        "clipboard_alerts": { "type": "boolean" },
+        "lyrics_enabled": { "type": "boolean" },
+        "offset_x": { "type": "integer" },
+        "pinned": { "type": "boolean" }
+      }
+    },
+    "island_toggle_expand": {
+      "type": "object",
+      "properties": {
+        "expanded": { "type": "boolean" },
+        "tab": { "type": "string", "enum": ["music", "clipboard", "controls"] }
+      }
+    },
+    "island_alert": {
+      "type": "object",
+      "required": ["title"],
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "accent": { "type": "string" }
+      }
+    },
+    "get_clipboard_history": {
+      "type": "object",
+      "properties": {
+        "filter": { "type": "string", "enum": ["all", "text", "links", "images", "files"] }
+      }
+    },
+    "clipboard_action": {
+      "type": "object",
+      "required": ["action"],
+      "properties": {
+        "action": { "type": "string", "enum": ["recopy", "pin", "unpin", "delete", "clear_unpinned"] },
+        "id": { "type": "integer" }
+      }
+    },
+    "toggle_mic_mute": {
+      "type": "object",
+      "properties": { "muted": { "type": "boolean" } }
+    },
+    "set_system_audio": {
+      "type": "object",
+      "properties": { "volume": { "type": "number" }, "muted": { "type": "boolean" } }
+    },
+    "set_brightness": {
+      "type": "object",
+      "required": ["level"],
+      "properties": { "level": { "type": "integer", "minimum": 0, "maximum": 100 } }
+    },
+    "media_action": {
+      "type": "object",
+      "required": ["action"],
+      "properties": {
+        "action": { "type": "string", "enum": ["play_pause", "next", "prev", "seek"] },
+        "position_sec": { "type": "number" }
+      }
+    },
+    "save_profile": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string" },
+        "bound_apps": { "type": "array", "items": { "type": "string" } },
+        "is_default": { "type": "boolean" }
+      }
+    },
+    "apply_profile": {
+      "type": "object",
+      "required": ["name"],
+      "properties": { "name": { "type": "string" } }
+    },
+    "delete_profile": {
+      "type": "object",
+      "required": ["name"],
+      "properties": { "name": { "type": "string" } }
+    },
+    "export_backup": {
+      "type": "object",
+      "required": ["path"],
+      "properties": { "path": { "type": "string" } }
+    },
+    "import_backup": {
+      "type": "object",
+      "required": ["path"],
+      "properties": { "path": { "type": "string" } }
+    },
+    "response": {
+      "type": "object",
+      "required": ["id", "ok"],
+      "properties": {
+        "id": { "type": "string" },
+        "ok": { "type": "boolean" },
+        "error": { "type": "string" },
+        "data": {
+          "type": "object",
+          "properties": {
+            "state": { "type": "string" },
+            "paused": { "type": "boolean" },
+            "pause_flags": { "type": "integer" },
+            "fps": { "type": "integer" },
+            "ram_mb": { "type": "number" },
+            "private_mb": { "type": "number" },
+            "active_wallpaper": { "type": "string" },
+            "media_kind": { "type": "string", "enum": ["video", "image", "none"] },
+            "playback_rate": { "type": "number" },
+            "hotkeys_enabled": { "type": "boolean" },
+            "cold_pause_sec": { "type": "integer" },
+            "monitor_mode": { "type": "string", "enum": ["per_monitor", "clone", "span"] },
+            "monitors": { "type": "array" },
+            "monitor_wallpapers": { "type": "object" },
+            "playlist": { "type": "object" },
+            "video_width": { "type": "integer" },
+            "video_height": { "type": "integer" },
+            "supported_codecs": {
+              "type": "array",
+              "items": { "type": "string" }
+            },
+            "gpu_adapter": { "type": "string" },
+            "launch_at_startup": { "type": "boolean" },
+            "widgets_locked": { "type": "boolean" },
+            "mounted_widgets": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

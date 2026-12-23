@@ -1,0 +1,4 @@
+LIBRARY drop_tb_tap
+EXPORTS
+    DllGetClassObject   PRIVATE
+    DllCanUnloadNow     PRIVATE

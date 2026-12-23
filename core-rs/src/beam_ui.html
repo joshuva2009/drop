@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>DROP — Beam &amp; PC Deck</title>
+<style>
+  :root {
+    --bg: #070709;
+    --card: #111114;
+    --pill: #18181b;
+    --border: rgba(255,255,255,0.09);
+    --fg: #ffffff;
+    --muted: #a1a1aa;
+    --dim: #6e6e77;
+    --accent: #d2f345;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none;
+  }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.06em; }
+  .wrap { max-width: 480px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding: 14px 14px 20px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border: 1px solid var(--border); border-radius: 999px;
+    background: var(--card); margin-bottom: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; letter-spacing: 0.14em; }
+  .sq { width: 10px; height: 10px; border: 2px solid #fff; border-radius: 2px; }
+  .status { font-size: 10px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #52525b; }
+  .dot.live { background: #22c55e; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+    padding: 16px; flex: 1; display: flex; flex-direction: column; gap: 14px;
+  }
+  .gate { justify-content: center; align-items: center; text-align: center; }
+  input, button { font: inherit; color: inherit; }
+  .pin-in {
+    width: 180px; text-align: center; font-size: 24px; letter-spacing: 0.25em;
+    padding: 10px 14px; border-radius: 14px; background: var(--pill);
+    border: 1px solid var(--border); outline: none;
+  }
+  .btn {
+    border: 1px solid var(--border); background: var(--pill); color: var(--fg);
+    border-radius: 999px; padding: 10px 16px; font-size: 13px; font-weight: 500;
+    cursor: pointer; touch-action: manipulation;
+  }
+  .btn:active { opacity: 0.7; }
+  .btn.primary { background: #fff; color: #0a0a0c; border-color: #fff; font-weight: 600; }
+  nav {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 999px;
+    padding: 4px; margin-bottom: 12px;
+  }
+  nav button {
+    border: none; background: transparent; color: var(--muted);
+    padding: 8px 4px; border-radius: 999px; font-size: 12px; font-weight: 500; cursor: pointer;
+  }
+  nav button.active { background: #fff; color: #0a0a0c; font-weight: 600; }
+  .hidden { display: none !important; }
+  .pad {
+    flex: 1; min-height: 230px; border-radius: 14px; background: #0a0a0d;
+    border: 1px solid var(--border); touch-action: none; position: relative;
+    display: flex; align-items: center; justify-content: center; color: var(--dim);
+    font-size: 11px; user-select: none;
+  }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .txt-in {
+    flex: 1; background: var(--pill); border: 1px solid var(--border);
+    border-radius: 999px; padding: 9px 14px; font-size: 13px; outline: none;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile {
+    background: var(--pill); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px 12px; text-align: left; cursor: pointer;
+  }
+  .tile .t { font-size: 13px; font-weight: 500; }
+  .tile .s { font-size: 10px; color: var(--dim); margin-top: 3px; }
+  .shelf-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--pill); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+  }
+  .shelf-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+  .shelf-meta { font-size: 10px; color: var(--dim); }
+  input[type=range] { width: 100%; accent-color: #fff; }
+  .toast { font-size: 11px; color: var(--accent); text-align: center; min-height: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="sq"></span><span>DROP</span></div>
+    <div class="status mono"><span id="dot" class="dot"></span><span id="connTxt">LOCKED</span></div>
+  </header>
+
+  <div id="pairGate" class="card gate">
+    <div class="mono" style="font-size:10px;color:var(--dim)">DROP BEAM &amp; PC DECK</div>
+    <div style="font-size:18px;font-weight:500">Enter 6-Digit Desktop PIN</div>
+    <input id="pinInput" class="pin-in mono" maxlength="6" inputmode="numeric" placeholder="000000" />
+    <button id="pairBtn" class="btn primary" style="width:180px">Request Pairing</button>
+    <div id="pairMsg" class="mono" style="font-size:11px;color:var(--muted)"></div>
+  </div>
+
+  <div id="deckRoot" class="hidden" style="display:flex;flex-direction:column;flex:1">
+    <nav>
+      <button data-tab="trackpad" class="active">Trackpad</button>
+      <button data-tab="media">Media</button>
+      <button data-tab="files">Files</button>
+      <button data-tab="power">Drop</button>
+    </nav>
+
+    <div class="card">
+      <!-- Tab 1: Trackpad & Keys -->
+      <div id="tab-trackpad" style="display:flex;flex-direction:column;gap:12px;flex:1">
+        <div id="touchpad" class="pad mono">DRAG TO MOVE · TAP CLICK · 2-FINGER SCROLL</div>
+        <div class="row">
+          <button class="btn" onclick="sendAct({type:'click',button:'left'})">Left Click</button>
+          <button class="btn" onclick="sendAct({type:'click',button:'right'})">Right Click</button>
+        </div>
+        <form class="row" onsubmit="event.preventDefault(); sendText();">
+          <input id="kbdInput" class="txt-in" placeholder="Type onto PC..." autocomplete="off" />
+          <button type="submit" class="btn primary" style="flex:0">Send</button>
+          <button type="button" class="btn" style="flex:0" onclick="sendAct({type:'key',vk:'enter'})">↵</button>
+          <button type="button" class="btn" style="flex:0" onclick="sendAct({type:'key',vk:'back'})">⌫</button>
+        </form>
+      </div>
+
+      <!-- Tab 2: Media & Slides -->
+      <div id="tab-media" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+        <div style="background:#0a0a0d;border:1px solid var(--border);border-radius:14px;padding:14px">
+          <div class="mono" id="mStatus" style="font-size:10px;color:var(--dim)">IDLE</div>
+          <div id="mTitle" style="font-size:16px;font-weight:500;margin-top:4px">Nothing Playing</div>
+          <div id="mArtist" style="font-size:12px;color:var(--muted);margin-top:2px">No active session</div>
+        </div>
+        <div class="row">
+          <button class="btn" onclick="sendAct({type:'media',action:'prev'})">Prev</button>
+          <button class="btn primary" onclick="sendAct({type:'media',action:'play_pause'})">Play / Pause</button>
+          <button class="btn" onclick="sendAct({type:'media',action:'next'})">Next</button>
+        </div>
+        <div>
+          <div class="row" style="justify-content:space-between;margin-bottom:6px">
+            <span class="mono" style="font-size:10px;color:var(--dim)">MASTER VOLUME</span>
+            <span id="volLabel" class="mono" style="font-size:10px;color:var(--muted)">50%</span>
+          </div>
+          <input id="volRange" type="range" min="0" max="100" value="50" oninput="onVol(this.value)" />
+        </div>
+        <div>
+          <div class="mono" style="font-size:10px;color:var(--dim);margin-bottom:6px">PRESENTATION SLIDES</div>
+          <div class="row">
+            <button class="btn" onclick="sendAct({type:'key',vk:'left'})">← Prev Slide</button>
+            <button class="btn" onclick="sendAct({type:'key',vk:'right'})">Next Slide →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Files (Drop Beam) -->
+      <div id="tab-files" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+        <label class="btn primary" style="text-align:center;display:block">
+          + Send Photo / File to PC
+          <input id="filePick" type="file" multiple style="display:none" onchange="uploadFiles(this.files)" />
+        </label>
+        <div class="mono" style="font-size:10px;color:var(--dim)">PC FILE SHELF</div>
+        <div id="shelfList" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto"></div>
+      </div>
+
+      <!-- Tab 4: Drop & Power -->
+      <div id="tab-power" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+        <div class="grid2">
+          <button class="tile" onclick="sendAct({type:'drop',action:'toggle_pause'})">
+            <div class="t">Wallpaper</div><div class="s mono">PAUSE / RESUME</div>
+          </button>
+          <button class="tile" onclick="sendAct({type:'drop',action:'next_wallpaper'})">
+            <div class="t">Next Wallpaper</div><div class="s mono">STEP PLAYLIST</div>
+          </button>
+          <button class="tile" onclick="sendAct({type:'drop',action:'toggle_mic'})">
+            <div class="t">Mic Mute</div><div class="s mono">GLOBAL CAPTURE</div>
+          </button>
+          <button class="tile" onclick="sendAct({type:'drop',action:'toggle_lock_widgets'})">
+            <div class="t">Widgets</div><div class="s mono">LOCK / UNLOCK</div>
+          </button>
+          <button class="tile" onclick="sendAct({type:'power',action:'sleep_display'})">
+            <div class="t">Sleep Display</div><div class="s mono">MONITOR OFF</div>
+          </button>
+          <button class="tile" onclick="sendAct({type:'power',action:'lock_pc'})">
+            <div class="t">Lock PC</div><div class="s mono">WIN + L</div>
+          </button>
+        </div>
+      </div>
+
+      <div id="toast" class="toast mono"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const qs = new URLSearchParams(location.search);
+let token = sessionStorage.getItem('drop_beam_token') || '';
+let ws = null;
+const pinInput = document.getElementById('pinInput');
+if (qs.get('pin')) pinInput.value = qs.get('pin');
+
+function showToast(m) {
+  const el = document.getElementById('toast');
+  el.textContent = m;
+  setTimeout(() => { if (el.textContent === m) el.textContent = ''; }, 2400);
+}
+
+async function requestPair() {
+  const pin = pinInput.value.trim();
+  if (!pin) return;
+  document.getElementById('pairMsg').textContent = 'Check desktop Island to Allow...';
+  const r = await fetch('/api/pair', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin, device: navigator.platform || 'Phone' })
+  });
+  const j = await r.json();
+  if (!r.ok) {
+    document.getElementById('pairMsg').textContent = j.error || 'Pair failed';
+    return;
+  }
+  if (j.token) {
+    onAuthenticated(j.token);
+  } else if (j.request_id) {
+    pollApproval(j.request_id);
+  }
+}
+
+async function pollApproval(reqId) {
+  for (let i = 0; i < 60; i++) {
+    await new Promise(r => setTimeout(r, 1000));
+    const r = await fetch('/api/pair/status?id=' + encodeURIComponent(reqId));
+    const j = await r.json();
+    if (j.status === 'approved' && j.token) {
+      onAuthenticated(j.token);
+      return;
+    }
+    if (j.status === 'denied' || j.status === 'expired') {
+      document.getElementById('pairMsg').textContent = 'Pairing ' + j.status;
+      return;
+    }
+  }
+  document.getElementById('pairMsg').textContent = 'Timed out waiting for desktop approval';
+}
+
+function onAuthenticated(tok) {
+  token = tok;
+  sessionStorage.setItem('drop_beam_token', tok);
+  document.getElementById('pairGate').classList.add('hidden');
+  document.getElementById('deckRoot').classList.remove('hidden');
+  document.getElementById('dot').classList.add('live');
+  document.getElementById('connTxt').textContent = 'CONNECTED';
+  connectWs();
+  refreshStatus();
+  refreshShelf();
+}
+
+function connectWs() {
+  if (!token) return;
+  const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  ws = new WebSocket(proto + location.host + '/ws?token=' + encodeURIComponent(token));
+  ws.onclose = () => {
+    setTimeout(() => { if (token) connectWs(); }, 2000);
+  };
+  ws.onmessage = (ev) => {
+    try {
+      const d = JSON.parse(ev.data);
+      if (d.media) updateMedia(d.media, d.volume);
+    } catch {}
+  };
+}
+
+function sendAct(obj) {
+  if (ws && ws.readyState === 1) {
+    ws.send(JSON.stringify(obj));
+  } else {
+    fetch('/api/control', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify(obj)
+    }).catch(() => {});
+  }
+}
+
+async function refreshStatus() {
+  if (!token) return;
+  const r = await fetch('/api/status', { headers: { 'Authorization': 'Bearer ' + token } });
+  if (r.status === 401) {
+    token = '';
+    sessionStorage.removeItem('drop_beam_token');
+    location.reload();
+    return;
+  }
+  const j = await r.json();
+  if (j.media) updateMedia(j.media, j.volume);
+}
+
+function updateMedia(m, vol) {
+  document.getElementById('mStatus').textContent = (m.status || 'IDLE').toUpperCase();
+  document.getElementById('mTitle').textContent = m.title || 'Nothing Playing';
+  document.getElementById('mArtist').textContent = m.artist || 'No active session';
+  if (typeof vol === 'number') {
+    const p = Math.round(vol * 100);
+    document.getElementById('volRange').value = p;
+    document.getElementById('volLabel').textContent = p + '%';
+  }
+}
+
+async function refreshShelf() {
+  if (!token) return;
+  const r = await fetch('/api/shelf', { headers: { 'Authorization': 'Bearer ' + token } });
+  if (!r.ok) return;
+  const j = await r.json();
+  const box = document.getElementById('shelfList');
+  box.innerHTML = '';
+  if (!j.items || !j.items.length) {
+    box.innerHTML = '<div class="mono" style="font-size:11px;color:var(--dim);padding:12px 0">Shelf is empty</div>';
+    return;
+  }
+  for (const it of j.items) {
+    const row = document.createElement('div');
+    row.className = 'shelf-item';
+    row.innerHTML = `
+      <div style="min-width:0">
+        <div class="shelf-name">${it.name.replace(/</g,'&lt;')}</div>
+        <div class="shelf-meta mono">${(it.size_bytes/1024).toFixed(1)} KB</div>
+      </div>
+      <a class="btn" style="text-decoration:none;padding:6px 12px;font-size:11px" href="/api/download/${it.id}?token=${encodeURIComponent(token)}" download>Download</a>
+    `;
+    box.appendChild(row);
+  }
+}
+
+async function uploadFiles(files) {
+  for (const f of files) {
+    showToast('Sending ' + f.name + '...');
+    const r = await fetch('/api/upload', {
+      method: 'POST',
+      headers: {
+        'Authorization': 'Bearer ' + token,
+        'X-Drop-Filename': encodeURIComponent(f.name)
+      },
+      body: f
+    });
+    if (r.ok) {
+      showToast('Sent ' + f.name);
+      refreshShelf();
+    } else {
+      showToast('Upload failed: ' + r.status);
+    }
+  }
+}
+
+function sendText() {
+  const inp = document.getElementById('kbdInput');
+  if (!inp.value) return;
+  sendAct({ type: 'text', text: inp.value });
+  inp.value = '';
+}
+
+function onVol(v) {
+  document.getElementById('volLabel').textContent = v + '%';
+  sendAct({ type: 'volume', level: Number(v) / 100 });
+}
+
+// Trackpad gestures
+const pad = document.getElementById('touchpad');
+let lastX = 0, lastY = 0, moved = false, startTs = 0;
+pad.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    lastX = e.touches[0].clientX;
+    lastY = e.touches[0].clientY;
+    moved = false;
+    startTs = Date.now();
+  } else if (e.touches.length === 2) {
+    lastY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    moved = true;
+  }
+}, { passive: true });
+
+pad.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (e.touches.length === 1) {
+    const x = e.touches[0].clientX, y = e.touches[0].clientY;
+    const dx = Math.round((x - lastX) * 1.8);
+    const dy = Math.round((y - lastY) * 1.8);
+    lastX = x; lastY = y;
+    if (Math.abs(dx) > 0 || Math.abs(dy) > 0) {
+      moved = true;
+      sendAct({ type: 'move', dx, dy });
+    }
+  } else if (e.touches.length === 2) {
+    const y = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    const dy = Math.round((y - lastY) * 3);
+    lastY = y;
+    if (Math.abs(dy) > 0) sendAct({ type: 'scroll', dy });
+  }
+}, { passive: false });
+
+pad.addEventListener('touchend', () => {
+  if (!moved && Date.now() - startTs < 240) {
+    sendAct({ type: 'click', button: 'left' });
+  }
+});
+
+// Mouse fallback for desktop browser testing
+let mDown = false;
+pad.addEventListener('mousedown', (e) => { mDown = true; lastX = e.clientX; lastY = e.clientY; });
+window.addEventListener('mouseup', () => { mDown = false; });
+pad.addEventListener('mousemove', (e) => {
+  if (!mDown) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  if (dx || dy) sendAct({ type: 'move', dx, dy });
+});
+
+document.querySelectorAll('nav button').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.tab;
+    ['trackpad', 'media', 'files', 'power'].forEach(t => {
+      document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+    });
+    if (tab === 'files') refreshShelf();
+    if (tab === 'media') refreshStatus();
+  });
+});
+
+document.getElementById('pairBtn').addEventListener('click', requestPair);
+if (token) onAuthenticated(token);
+</script>
+</body>
+</html>

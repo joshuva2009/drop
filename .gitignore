@@ -1,0 +1,57 @@
+# Build & CMake
+build/
+core/build/
+out/
+*.user
+*.suo
+*.sln
+*.vcxproj*
+*.filters
+.vs/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+
+# Rust / Tauri / Frontend
+studio/node_modules/
+studio/dist/
+studio/src-tauri/target/
+studio/src-tauri/gen/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Secrets & local assets
+.env
+.env.*
+!.env.example
+*.mp4
+*.mkv
+*.mov
+*.webp
+*.zip
+*.dmp
+*.log
+core-rs/target/
+shared-rs/target/
+*.env
+.env*
+
+# Build outputs, binaries & editor metadata
+core-rs/target/
+studio/src-tauri/target/
+studio/dist/
+studio/node_modules/
+tb-tap/build_tap/
+dist/
+.kilo/
+*.zip
+*.log
+.env
+.env.local
+studio/.env
+
+third_party/
+*.mp4
