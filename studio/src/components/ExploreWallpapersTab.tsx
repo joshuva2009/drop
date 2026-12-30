@@ -1,72 +1,63 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { Check, Download, Search, Sparkles, Verified } from 'lucide-react';
+import { Plus, RefreshCw, Search } from 'lucide-react';
 import {
-  DEMO_EXPLORE_WALLPAPERS,
+  fetchCloudflareWallpapers,
   formatBytesCompact,
   getSupabase,
-  isCloudConfigured,
+  incrementCloudflareDownload,
+  isCloudflareConfigured,
   type CloudWallpaper,
-  type WallpaperCategory,
 } from '../lib/cloudCatalog';
 import { isTauriRuntime } from '../lib/tauriBridge';
+import { ActionButton } from './SettingRow';
 import { useDropStore } from '../store/useDropStore';
 
-const CATEGORIES: ('all' | WallpaperCategory)[] = [
-  'all',
-  'minimal',
-  'anime',
-  'monochrome',
-  'abstract',
-  'nature',
-  'cyber',
-  'scifi',
-];
-
-type SourceFilter = 'all' | 'official' | 'community' | 'video' | 'image' | 'dark' | 'light';
+type FilterMode = 'all' | 'video' | 'image' | 'dark' | 'light';
 type SortMode = 'featured' | 'newest' | 'downloads';
-
-const DEMO_GRADIENTS: Record<string, string> = {
-  'obsidian-katana': 'radial-gradient(80% 90% at 65% 30%, rgba(167,139,250,0.22), #09090D 75%)',
-  'milk-paper': 'linear-gradient(135deg, #F8F8F5 0%, #E7E7E2 60%, #D9D9D3 100%)',
-  'tokyo-rain': 'linear-gradient(160deg, #101627 0%, #090B14 55%, #1E293B 100%)',
-  'alpine-fog': 'linear-gradient(180deg, #272B35 0%, #111319 65%, #090A0D 100%)',
-};
 
 export const ExploreWallpapersTab: React.FC = () => {
   const applyLocalMediaWallpaper = useDropStore((s) => s.applyLocalMediaWallpaper);
+  const importMediaFromDialog = useDropStore((s) => s.importMediaFromDialog);
+  const setActiveTab = useDropStore((s) => s.setActiveTab);
   const showToast = useDropStore((s) => s.showToast);
 
-  const [items, setItems] = useState<CloudWallpaper[]>(DEMO_EXPLORE_WALLPAPERS);
+  const [items, setItems] = useState<CloudWallpaper[]>([]);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState('');
-  const [source, setSource] = useState<SourceFilter>('all');
-  const [category, setCategory] = useState<'all' | WallpaperCategory>('all');
+  const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [sort, setSort] = useState<SortMode>('featured');
   const [progress, setProgress] = useState<Record<string, number>>({});
   const [installedSlugs, setInstalledSlugs] = useState<Record<string, string>>({});
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-  useEffect(() => {
-    const sb = getSupabase();
-    if (!sb) return;
+  const loadCloudWallpapers = async () => {
     setLoading(true);
-    void (async () => {
-      try {
-        const { data, error } = await sb
-          .from('wallpapers')
-          .select('*')
-          .eq('status', 'published')
-          .order('created_at', { ascending: false })
-          .limit(120);
-        if (!error && Array.isArray(data)) {
-          setItems(data as CloudWallpaper[]);
-        }
-      } finally {
-        setLoading(false);
+    try {
+      if (isCloudflareConfigured) {
+        const cf = await fetchCloudflareWallpapers();
+        setItems(cf);
+        return;
       }
-    })();
+      const sb = getSupabase();
+      if (!sb) return;
+      const { data, error } = await sb
+        .from('wallpapers')
+        .select('*')
+        .eq('status', 'published')
+        .order('created_at', { ascending: false })
+        .limit(120);
+      if (!error && Array.isArray(data)) {
+        setItems(data as CloudWallpaper[]);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadCloudWallpapers();
   }, []);
 
   useEffect(() => {
@@ -85,13 +76,10 @@ export const ExploreWallpapersTab: React.FC = () => {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = items.filter((wp) => {
-      if (category !== 'all' && wp.category !== category) return false;
-      if (source === 'official' && !wp.is_official) return false;
-      if (source === 'community' && wp.is_official) return false;
-      if (source === 'video' && wp.media_kind !== 'video') return false;
-      if (source === 'image' && wp.media_kind !== 'image') return false;
-      if (source === 'dark' && wp.tone !== 'dark') return false;
-      if (source === 'light' && wp.tone !== 'light') return false;
+      if (filterMode === 'video' && wp.media_kind !== 'video') return false;
+      if (filterMode === 'image' && wp.media_kind !== 'image') return false;
+      if (filterMode === 'dark' && wp.tone !== 'dark') return false;
+      if (filterMode === 'light' && wp.tone !== 'light') return false;
       if (q) {
         const hay = `${wp.title} ${wp.creator_name} ${wp.category} ${wp.tags.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -106,26 +94,28 @@ export const ExploreWallpapersTab: React.FC = () => {
       if (sort === 'downloads') return b.downloads - a.downloads;
       return b.created_at.localeCompare(a.created_at);
     });
-  }, [items, query, source, category, sort]);
+  }, [items, query, filterMode, sort]);
 
   const handleDownloadAndApply = async (wp: CloudWallpaper) => {
-    if (!wp.file_url) {
-      showToast('Demo preview — connect Supabase + R2 in studio/.env to download live wallpapers');
-      return;
-    }
+    if (!wp.file_url) return;
     if (!isTauriRuntime()) {
       showToast('Open Drop Studio desktop app to download and apply wallpapers');
       return;
     }
     const existing = installedSlugs[wp.slug];
     if (existing) {
-      await applyLocalMediaWallpaper(existing);
+      await applyLocalMediaWallpaper(existing, wp.title);
       showToast(`Applied ${wp.title}`);
       return;
     }
     try {
       setProgress((prev) => ({ ...prev, [wp.slug]: 1 }));
-      const ext = wp.file_url.split('.').pop()?.split('?')[0] ?? (wp.media_kind === 'video' ? 'mp4' : 'jpg');
+      const rawExt = wp.file_url.split('.').pop()?.split('?')[0]?.toLowerCase() ?? '';
+      const ext = ['mp4', 'webm', 'png', 'jpg', 'jpeg', 'webp'].includes(rawExt)
+        ? rawExt
+        : wp.media_kind === 'video'
+          ? 'mp4'
+          : 'jpg';
       const localPath = await invoke<string>('download_cloud_wallpaper', {
         url: wp.file_url,
         slug: wp.slug,
@@ -133,10 +123,14 @@ export const ExploreWallpapersTab: React.FC = () => {
         ext,
       });
       setInstalledSlugs((prev) => ({ ...prev, [wp.slug]: localPath }));
-      await applyLocalMediaWallpaper(localPath);
-      const sb = getSupabase();
-      if (sb) {
-        void sb.rpc('increment_wallpaper_download', { wp_id: wp.id });
+      await applyLocalMediaWallpaper(localPath, wp.title);
+      if (isCloudflareConfigured) {
+        void incrementCloudflareDownload(wp.id);
+      } else {
+        const sb = getSupabase();
+        if (sb) {
+          void sb.rpc('increment_wallpaper_download', { wp_id: wp.id });
+        }
       }
       showToast(`Downloaded & applied ${wp.title}`);
     } catch (err) {
@@ -151,65 +145,57 @@ export const ExploreWallpapersTab: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4">
-      {!isCloudConfigured && (
-        <div className="flex items-center justify-between rounded-xl border border-white/[0.10] bg-[#111115] px-4 py-3 text-[12.5px]">
-          <div className="flex items-center gap-2.5 text-[#D4D4D8]">
-            <Sparkles className="h-4 w-4 text-white/70" />
-            <span>
-              Connect Supabase + R2 in <code className="font-mono text-[11px] text-white">studio/.env</code> to go live — showing local Explore preview cards.
-            </span>
-          </div>
-          <span className="rounded-full border border-white/[0.08] bg-[#18181D] px-2.5 py-0.5 font-mono text-[10px] uppercase text-[#8E8E96]">
-            Demo Mode
-          </span>
-        </div>
-      )}
-
+    <div className="space-y-5">
       {/* Search + Sort */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#686870]" />
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="pointer-events-none absolute top-1/2 left-4 h-3.5 w-3.5 -translate-y-1/2 text-mute" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search wallpapers, creators, or tags…"
-            className="w-full rounded-full border border-white/[0.08] bg-[#141418] py-1.5 pr-3 pl-9 text-[12.5px] text-[#F4F4F5] placeholder-[#686870] focus:border-white/25 focus:outline-none"
+            placeholder="Search creator wallpapers"
+            className="w-full rounded-full border border-edge bg-paper h-10 pr-4 pl-10 text-body text-ink focus:border-ink"
           />
         </div>
         <select
           value={sort}
           onChange={(e) => setSort(e.target.value as SortMode)}
-          className="rounded-full border border-white/[0.08] bg-[#16161A] px-3 py-1.5 text-[12px] text-[#F4F4F5] focus:outline-none"
+          className="rounded-full border border-edge bg-paper px-3 h-10 text-body text-ink"
         >
           <option value="featured">Featured</option>
           <option value="newest">Newest</option>
-          <option value="downloads">Most Downloaded</option>
+          <option value="downloads">Most downloaded</option>
         </select>
+        <ActionButton
+          size="sm"
+          disabled={loading}
+          onClick={() => void loadCloudWallpapers()}
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <span>Refresh</span>
+        </ActionButton>
       </div>
 
-      {/* Filter Pills */}
+      {/* Single Clean Filter Strip */}
       <div className="flex flex-wrap items-center gap-1.5">
         {(
           [
             ['all', 'All'],
-            ['official', 'Drop Originals'],
-            ['community', 'Friends & Community'],
-            ['video', 'Animated'],
+            ['video', 'Live Video'],
             ['image', 'Static'],
             ['dark', 'Dark'],
             ['light', 'Light'],
-          ] as [SourceFilter, string][]
+          ] as [FilterMode, string][]
         ).map(([val, label]) => (
           <button
             key={val}
             type="button"
-            onClick={() => setSource(val)}
-            className={`rounded-full border px-2.5 py-1 text-[11.5px] transition ${
-              source === val
-                ? 'border-white bg-white font-semibold text-[#09090B]'
-                : 'border-white/[0.08] bg-[#141418] text-[#8E8E96] hover:text-[#F4F4F5]'
+            onClick={() => setFilterMode(val)}
+            className={`rounded-full border h-9 px-3.5 text-body transition ${
+              filterMode === val
+                ? 'border-ink bg-ink font-medium text-paper'
+                : 'border-line bg-paper text-mute hover:text-ink'
             }`}
           >
             {label}
@@ -217,68 +203,92 @@ export const ExploreWallpapersTab: React.FC = () => {
         ))}
       </div>
 
-      {/* Category Chips */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            type="button"
-            onClick={() => setCategory(cat)}
-            className={`rounded-md border px-2 py-0.5 font-mono text-[10.5px] uppercase transition ${
-              category === cat
-                ? 'border-white/30 bg-white/[0.12] text-[#F4F4F5]'
-                : 'border-white/[0.06] bg-transparent text-[#686870] hover:text-[#D4D4D8]'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
       {loading ? (
-        <div className="py-12 text-center font-mono text-[12px] text-[#686870]">
-          Loading cloud catalog…
+        <div className="py-12 text-center text-body text-mute">
+          Loading creator wallpapers…
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-xl border border-white/[0.07] bg-[#111115] py-12 text-center text-[12.5px] text-[#8E8E96]">
-          No wallpapers match your filters.
+        <div className="rounded-[2px] border border-dashed border-line bg-wash px-6 py-12 text-center">
+          <div className="text-title font-medium text-ink">
+            {items.length === 0
+              ? 'No creator wallpapers published yet'
+              : 'No wallpapers match your filter'}
+          </div>
+          <div className="mt-1.5 text-body text-mute">
+            {items.length === 0
+              ? 'Approved creators can upload live MP4 and static wallpapers in Settings → Creators, or you can import your own.'
+              : 'Try another filter or clear your search.'}
+          </div>
+          {items.length === 0 && (
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              <ActionButton
+                size="sm"
+                variant="primary"
+                onClick={() => void importMediaFromDialog()}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Import file</span>
+              </ActionButton>
+              <ActionButton size="sm" onClick={() => setActiveTab('creators')}>
+                Creator settings
+              </ActionButton>
+            </div>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-x-7 gap-y-9 pt-2 lg:grid-cols-3">
           {filtered.map((wp) => {
             const pct = progress[wp.slug];
             const isInstalled = Boolean(installedSlugs[wp.slug]);
             const resLabel =
-              wp.width && wp.width >= 3200
-                ? '4K'
-                : wp.width && wp.width >= 2400
-                  ? '1440p'
-                  : '1080p';
+              wp.width && wp.width >= 7000
+                ? '8K'
+                : wp.width && wp.width >= 4800
+                  ? '5K'
+                  : wp.width && wp.width >= 3200
+                    ? '4K'
+                    : wp.width && wp.width >= 2400
+                      ? '1440p'
+                      : '1080p';
             return (
               <div
                 key={wp.id}
                 onMouseEnter={() => setHoveredId(wp.id)}
                 onMouseLeave={() => setHoveredId(null)}
-                className="group flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#111115] transition hover:border-white/25"
+                className="group"
               >
                 <div
                   className="relative aspect-video w-full overflow-hidden"
                   style={{
                     background:
-                      DEMO_GRADIENTS[wp.slug] ??
-                      (wp.tone === 'light'
+                      wp.tone === 'light'
                         ? 'linear-gradient(135deg, #ECEEE9, #D7DBD2)'
-                        : 'linear-gradient(135deg, #18181D, #09090B)'),
+                        : 'linear-gradient(135deg, #18181D, #09090B)',
                   }}
                 >
-                  {wp.thumb_url && (
+                  {wp.thumb_url ? (
                     <img
                       src={wp.thumb_url}
                       alt={wp.title}
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                     />
+                  ) : wp.media_kind === 'video' && (wp.preview_url || wp.file_url) ? (
+                    <video
+                      src={wp.preview_url || wp.file_url}
+                      muted
+                      loop
+                      playsInline
+                      autoPlay={hoveredId === wp.id}
+                      preload="metadata"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : null}
+                  {wp.media_kind === 'video' && (
+                    <span className="absolute top-2.5 left-2.5 rounded-full bg-paper/85 px-2.5 py-0.5 text-caption font-medium text-ink backdrop-blur-sm">
+                      Live
+                    </span>
                   )}
-                  {hoveredId === wp.id && wp.preview_url && (
+                  {hoveredId === wp.id && wp.thumb_url && wp.preview_url && (
                     <video
                       src={wp.preview_url}
                       muted
@@ -288,64 +298,33 @@ export const ExploreWallpapersTab: React.FC = () => {
                       className="absolute inset-0 h-full w-full object-cover"
                     />
                   )}
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/20" />
-                  <div className="absolute top-2 left-2 flex items-center gap-1.5">
-                    <span className="rounded-full border border-white/15 bg-[#09090B]/75 px-2 py-0.5 font-mono text-[9.5px] uppercase text-[#F4F4F5] backdrop-blur-md">
-                      {resLabel} · {wp.media_kind === 'video' ? 'MP4' : 'IMG'}
-                    </span>
-                    <span className="rounded-full border border-white/10 bg-[#09090B]/70 px-2 py-0.5 font-mono text-[9.5px] uppercase text-[#A1A1AA] backdrop-blur-md">
-                      {wp.license.replace('_', ' ')}
-                    </span>
+                  <div className="absolute right-3 bottom-3 flex items-center gap-2 opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100">
+                    <button
+                      type="button"
+                      disabled={pct !== undefined || !wp.file_url}
+                      onClick={() => void handleDownloadAndApply(wp)}
+                      className="h-10 rounded-full bg-ink px-4 text-body font-medium text-paper transition-colors hover:bg-ink/85 disabled:opacity-60"
+                    >
+                      {pct !== undefined
+                        ? `${pct}%`
+                        : isInstalled
+                          ? 'Use again'
+                          : 'Use this'}
+                    </button>
                   </div>
                 </div>
 
-                <div className="flex flex-1 flex-col justify-between gap-2 p-3">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[13px] font-medium text-[#F4F4F5]">
-                        {wp.title}
-                      </span>
-                      <span className="shrink-0 font-mono text-[10px] text-[#686870]">
-                        {wp.downloads} dl
-                      </span>
-                    </div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-[#8E8E96]">
-                      {wp.is_official ? (
-                        <span className="inline-flex items-center gap-1 text-[#D4D4D8]">
-                          <Verified className="h-3 w-3 text-emerald-400" />
-                          Drop Original
-                        </span>
-                      ) : (
-                        <span>by @{wp.creator_name}</span>
-                      )}
-                      {wp.size_bytes ? (
-                        <span className="font-mono text-[10px] text-[#686870]">
-                          · {formatBytesCompact(wp.size_bytes)}
-                        </span>
-                      ) : null}
-                    </div>
+                <div className="mt-2.5 flex items-baseline justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-title font-medium">{wp.title}</div>
                   </div>
-
-                  <button
-                    type="button"
-                    disabled={pct !== undefined}
-                    onClick={() => void handleDownloadAndApply(wp)}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-[12px] font-semibold text-[#09090B] transition hover:bg-white/90 disabled:opacity-60"
-                  >
-                    {pct !== undefined ? (
-                      <span>Downloading {pct}%</span>
-                    ) : isInstalled ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" />
-                        <span>Installed · Apply</span>
-                      </>
-                    ) : (
-                      <>
-                        <Download className="h-3.5 w-3.5" />
-                        <span>{wp.file_url ? 'Download & Apply' : 'Preview Only'}</span>
-                      </>
-                    )}
-                  </button>
+                  <span className="shrink-0 text-body text-mute tabular-nums">
+                    {pct !== undefined
+                      ? `${pct}%`
+                      : wp.size_bytes
+                        ? `${resLabel} · ${formatBytesCompact(wp.size_bytes)}`
+                        : resLabel}
+                  </span>
                 </div>
               </div>
             );

@@ -45,7 +45,10 @@ if (-not $makensis) {
 if ($makensis) {
     & $makensis (Join-Path $root 'scripts\installer.nsi')
     if ($LASTEXITCODE -ne 0) { throw 'NSIS installer build failed' }
-    Write-Output 'Installer created cleanly inside q:\drop\dist\'
+    Get-FileHash (Join-Path $distDir 'Drop-Setup.exe'), (Join-Path $distDir 'drop_studio.exe'), (Join-Path $distDir 'drop_core.exe'), (Join-Path $distDir 'drop_tb_tap.dll') -Algorithm SHA256 |
+        ForEach-Object { "{0}  {1}" -f $_.Hash.ToLowerInvariant(), (Split-Path $_.Path -Leaf) } |
+        Set-Content -Path (Join-Path $distDir 'SHA256SUMS.txt') -Encoding Ascii
+    Write-Output 'Installer and SHA256SUMS.txt created cleanly inside q:\drop\dist\'
 }
 else {
     Write-Warning 'makensis.exe not found. Binaries are staged in q:\drop\dist\. Install NSIS (winget install NSIS.NSIS) and re-run to build Drop-Setup.exe.'

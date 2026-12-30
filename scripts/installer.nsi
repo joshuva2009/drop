@@ -44,11 +44,15 @@ Section "Drop Application (Required)" SecMain
   File "..\dist\drop_tb_tap.dll"
 
   WriteRegStr HKCU "Software\Drop" "InstallDir" "$INSTDIR"
+  WriteRegStr HKCU "Software\Classes\drop" "" "URL:Drop Protocol"
+  WriteRegStr HKCU "Software\Classes\drop" "URL Protocol" ""
+  WriteRegStr HKCU "Software\Classes\drop\DefaultIcon" "" "$INSTDIR\drop_studio.exe,0"
+  WriteRegStr HKCU "Software\Classes\drop\shell\open\command" "" '"$INSTDIR\drop_studio.exe" "%1"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Drop" "DisplayName" "Drop — Live Wallpapers & Widgets"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Drop" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Drop" "DisplayIcon" "$INSTDIR\drop_studio.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Drop" "Publisher" "Drop"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Drop" "DisplayVersion" "1.0.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Drop" "DisplayVersion" "1.0.1"
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Drop" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Drop" "NoRepair" 1
 
@@ -72,6 +76,7 @@ Section "Uninstall"
   !insertmacro ShutdownDropCore
 
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "DropCore"
+  DeleteRegKey HKCU "Software\Classes\drop"
   DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Drop"
   DeleteRegKey HKCU "Software\Drop"
 

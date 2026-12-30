@@ -1041,6 +1041,7 @@ async fn compute_file_sha256(path: String) -> Result<String, String> {
     .map_err(|e| format!("SHA-256 task failed: {e}"))?
 }
 
+
 #[tauri::command]
 async fn download_cloud_wallpaper(
     app: tauri::AppHandle,

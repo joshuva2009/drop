@@ -1,7 +1,7 @@
 {
   "name": "drop-studio",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,10 +10,12 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource/geist-mono": "^5.3.1",
     "@fontsource/geist-sans": "^5.3.1",
     "@fontsource/inter": "^5.1.0",
     "@fontsource/jetbrains-mono": "^5.1.0",
+    "@fontsource/tenor-sans": "^6.0.0",
     "@supabase/supabase-js": "^2.49.1",
     "@tauri-apps/api": "^2.2.0",
     "@tauri-apps/plugin-dialog": "^2.2.0",

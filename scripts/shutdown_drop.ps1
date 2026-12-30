@@ -26,4 +26,5 @@ for ($i = 0; $i -lt 20; $i++) {
     Start-Sleep -Milliseconds 100
 }
 
+Get-Process -Name 'drop_core', 'drop_studio' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 exit 0

@@ -60,37 +60,37 @@ export const ToolsSection: React.FC = () => {
   }, [refreshClipboard]);
 
   return (
-    <div className="animate-page-enter mx-auto max-w-[760px] pb-16">
+    <div className="animate-page-enter">
       <PageHeader
         title="Tools"
-        subtitle="Zero-install Wi-Fi Phone Deck, OLE File Shelf, DPAPI Clipboard, Web Drawer & Backups."
+        subtitle="Phone link, file shelf, clipboard and backups."
       />
 
-      <SectionGroup title="Drop Beam & File Shelf">
+      <SectionGroup title="Files">
         <SettingRow
           id="row-drop-beam"
-          label="Drop Beam Wi-Fi Bridge"
+          label="Drop Beam"
           description={
             beamStatus.active
-              ? `Listening at ${beamStatus.url} · Pairing PIN ${beamStatus.pin} · ${beamStatus.paired_count} device(s)`
-              : `Strictly off until needed (0 open ports).${beamStatus.mac_address ? ` MAC ${beamStatus.mac_address}` : ''}`
+              ? `Open ${beamStatus.url} on your phone and enter ${beamStatus.pin}. ${beamStatus.paired_count} connected.`
+              : `Send files and control Drop from your phone. Off until you start it.${beamStatus.mac_address ? ` MAC ${beamStatus.mac_address}` : ''}`
           }
         >
           {beamStatus.active ? (
             <ActionButton size="sm" variant="danger" onClick={() => void stopBeam()}>
-              Stop Beam
+              Stop
             </ActionButton>
           ) : (
             <ActionButton size="sm" variant="primary" onClick={() => void startBeam()}>
-              Start Beam
+              Start
             </ActionButton>
           )}
         </SettingRow>
 
         {beamStatus.pending_device && (
           <SettingRow
-            label={`Pairing Request: ${beamStatus.pending_device.device}`}
-            description="Confirm before issuing a 256-bit local session token."
+            label={`${beamStatus.pending_device.device} wants to connect`}
+            description="Allow this phone to connect?"
           >
             <div className="flex items-center gap-2">
               <ActionButton
@@ -114,8 +114,8 @@ export const ToolsSection: React.FC = () => {
 
         <SettingRow
           id="row-file-shelf"
-          label="OLE Drag-and-Drop File Shelf"
-          description={`${shelfItems.length} parked file${shelfItems.length === 1 ? '' : 's'} ready for cross-app drag-out inside Drop Island.`}
+          label="File shelf"
+          description={`Holds files in the island while you move between apps. ${shelfItems.length} on it now.`}
           stacked={shelfItems.length > 0}
         >
           <div className="flex items-center justify-between gap-2">
@@ -124,7 +124,7 @@ export const ToolsSection: React.FC = () => {
                 {shelfItems.slice(0, 6).map((item) => (
                   <span
                     key={item.id}
-                    className="rounded-full border border-white/[0.08] bg-[#111115] px-2.5 py-0.5 font-mono text-[11px] text-[#F4F4F5]"
+                    className="rounded-full border border-line bg-wash px-2.5 py-0.5 text-caption text-ink"
                   >
                     {item.name}
                   </span>
@@ -136,14 +136,14 @@ export const ToolsSection: React.FC = () => {
               disabled={shelfItems.length === 0}
               onClick={() => void clearShelf()}
             >
-              Clear Shelf
+              Clear
             </ActionButton>
           </div>
         </SettingRow>
       </SectionGroup>
 
       <SectionGroup
-        title={`Encrypted Clipboard & Snippets (${clipboardCount})`}
+        title={`Clipboard (${clipboardCount})`}
         right={
           <div className="flex items-center gap-2">
             <ActionButton size="sm" onClick={() => void refreshClipboard('all')}>
@@ -153,15 +153,15 @@ export const ToolsSection: React.FC = () => {
               size="sm"
               onClick={() => void clipboardAction('clear_unpinned')}
             >
-              Clear Unpinned
+              Clear unpinned
             </ActionButton>
           </div>
         }
       >
         <SettingRow
           id="row-clipboard"
-          label="Add Reusable Pinned Snippet"
-          description="DPAPI-encrypted at rest in %LOCALAPPDATA%\\Drop\\clipboard.dat."
+          label="New snippet"
+          description="Text you reuse often. Stored encrypted on this PC."
           stacked
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -170,14 +170,14 @@ export const ToolsSection: React.FC = () => {
               value={snipTitle}
               onChange={(e) => setSnipTitle(e.target.value)}
               placeholder="Title"
-              className="w-32 rounded-full border border-white/[0.08] bg-[#141418] px-3 py-1.5 text-[12px] text-[#F4F4F5] placeholder-[#686870] focus:outline-none"
+              className="w-32 rounded-full border border-edge bg-paper px-3 h-10 text-body text-ink"
             />
             <input
               type="text"
               value={snipText}
               onChange={(e) => setSnipText(e.target.value)}
-              placeholder="Command, prompt, or snippet text…"
-              className="flex-1 min-w-[200px] rounded-full border border-white/[0.08] bg-[#141418] px-3.5 py-1.5 text-[12px] text-[#F4F4F5] placeholder-[#686870] focus:outline-none"
+              placeholder="Text to keep"
+              className="flex-1 min-w-[200px] rounded-full border border-edge bg-paper px-3.5 h-10 text-body text-ink"
             />
             <ActionButton
               size="sm"
@@ -189,23 +189,23 @@ export const ToolsSection: React.FC = () => {
                 setSnipText('');
               }}
             >
-              Save Snippet
+              Save
             </ActionButton>
           </div>
 
           {clipboardItems.length > 0 && (
-            <div className="mt-2.5 divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#111115]">
+            <div className="mt-2.5 divide-y divide-line rounded-[2px] border border-line bg-wash">
               {clipboardItems.slice(0, 6).map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]"
+                  className="flex items-center justify-between gap-3 px-3 py-2 text-body"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[10px] uppercase text-[#686870]">
+                      <span className="text-caption text-mute">
                         {item.kind}
                       </span>
-                      <span className="truncate font-medium text-[#F4F4F5]">
+                      <span className="truncate font-medium text-ink">
                         {item.title || item.preview}
                       </span>
                     </div>
@@ -214,16 +214,16 @@ export const ToolsSection: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void clipboardAction('recopy', item.id)}
-                      className="text-[11px] text-[#8E8E96] hover:text-white"
+                      className="text-caption text-mute hover:text-ink"
                     >
-                      Recopy
+                      Copy
                     </button>
                     <button
                       type="button"
                       onClick={() =>
                         void clipboardAction(item.pinned ? 'unpin' : 'pin', item.id)
                       }
-                      className="text-[11px] text-[#8E8E96] hover:text-white"
+                      className="text-caption text-mute hover:text-ink"
                     >
                       {item.pinned ? 'Unpin' : 'Pin'}
                     </button>
@@ -234,7 +234,7 @@ export const ToolsSection: React.FC = () => {
                           ? void deleteClipboardSnippet(item.id)
                           : void clipboardAction('delete', item.id)
                       }
-                      className="text-[11px] text-[#686870] hover:text-red-300"
+                      className="text-caption text-mute hover:text-danger"
                     >
                       Delete
                     </button>
@@ -247,54 +247,54 @@ export const ToolsSection: React.FC = () => {
       </SectionGroup>
 
       <SectionGroup
-        title={`Notifications Mirror (${unreadNotifications} unread)`}
+        title={`Notifications (${unreadNotifications} unread)`}
         right={
           notifications.length > 0 ? (
             <ActionButton size="sm" onClick={() => void clearNotifications()}>
-              Clear All
+              Clear all
             </ActionButton>
           ) : undefined
         }
       >
         <SettingRow
           id="row-notifications"
-          label="Mirror Windows Toasts & Localhooks"
-          description="Captures Windows notifications and POST http://127.0.0.1:47832/v1/notify."
+          label="Collect notifications"
+          description="Keeps Windows notifications in the island."
         >
           <CleanToggle
             checked={notificationsConfig.enabled}
             onChange={(enabled) => void updateNotificationsConfig({ enabled })}
-            label="Notifications mirror"
+            label="Collect notifications"
           />
         </SettingRow>
 
         <SettingRow
-          label="Morph Drop Island on Arrival"
-          description="Display a 2.6s single-line alert pill when a notification arrives."
+          label="Show new ones"
+          description="The island opens briefly when one arrives."
         >
           <CleanToggle
             checked={notificationsConfig.island_toasts}
             onChange={(island_toasts) =>
               void updateNotificationsConfig({ island_toasts })
             }
-            label="Island toast morph"
+            label="Show new ones"
           />
         </SettingRow>
 
         {notifications.length > 0 && (
-          <SettingRow label="Recent Alerts" stacked>
-            <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#111115]">
+          <SettingRow label="Recent" stacked>
+            <div className="divide-y divide-line rounded-[2px] border border-line bg-wash">
               {notifications.slice(0, 5).map((n) => (
                 <div
                   key={n.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2 text-[12px]"
+                  className="flex items-center justify-between gap-3 px-3 py-2 text-body"
                 >
                   <div className="min-w-0">
-                    <div className="truncate font-medium text-[#F4F4F5]">
+                    <div className="truncate font-medium text-ink">
                       {n.app} · {n.title}
                     </div>
                     {n.body && (
-                      <div className="truncate text-[11px] text-[#8E8E96]">
+                      <div className="truncate text-caption text-mute">
                         {n.body}
                       </div>
                     )}
@@ -302,7 +302,7 @@ export const ToolsSection: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void dismissNotification(n.id)}
-                    className="shrink-0 text-[11px] text-[#686870] hover:text-white"
+                    className="shrink-0 text-caption text-mute hover:text-ink"
                   >
                     Dismiss
                   </button>
@@ -313,17 +313,17 @@ export const ToolsSection: React.FC = () => {
         )}
       </SectionGroup>
 
-      <SectionGroup title="Zero-RAM Rounded Web Drawer">
+      <SectionGroup title="Web drawer">
         <SettingRow
           id="row-web-drawer"
-          label="Allow Over Fullscreen Games"
-          description="Releases 100% WebView2 RAM the instant you close the drawer."
+          label="Open over games"
+          description="Uses no memory once you close it."
         >
           <div className="flex items-center gap-3">
             <CleanToggle
               checked={webDrawerConfig.over_games}
               onChange={(over_games) => void updateWebDrawerConfig({ over_games })}
-              label="Over games"
+              label="Open over games"
             />
             {webDrawerOpen ? (
               <ActionButton
@@ -341,30 +341,30 @@ export const ToolsSection: React.FC = () => {
                   void openWebDrawer(undefined, webDrawerConfig.active_preset_id)
                 }
               >
-                Open Active
+                Open drawer
               </ActionButton>
             )}
           </div>
         </SettingRow>
 
-        <SettingRow label="Pinned Web Presets" stacked>
+        <SettingRow label="Pinned sites" stacked>
           <div className="flex flex-wrap gap-1.5">
             {webDrawerConfig.presets.map((p) => (
               <div
                 key={p.id}
-                className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-[#111115] pl-3 pr-1.5 py-1 text-[12px]"
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-wash pl-3 pr-1.5 py-1 text-body"
               >
                 <button
                   type="button"
                   onClick={() => void openWebDrawer(p.url, p.id)}
-                  className="font-medium text-[#F4F4F5] hover:underline"
+                  className="font-medium text-ink hover:underline"
                 >
                   {p.name}
                 </button>
                 <button
                   type="button"
                   onClick={() => void removeWebDrawerPreset(p.id)}
-                  className="ml-1 rounded-full px-1 text-[#686870] hover:text-red-300"
+                  className="ml-1 rounded-full px-1 text-mute hover:text-danger"
                 >
                   ×
                 </button>
@@ -376,15 +376,15 @@ export const ToolsSection: React.FC = () => {
               type="text"
               value={webName}
               onChange={(e) => setWebName(e.target.value)}
-              placeholder="Name (e.g. Spotify)"
-              className="w-36 rounded-full border border-white/[0.08] bg-[#141418] px-3 py-1.5 text-[12px] text-[#F4F4F5] placeholder-[#686870] focus:outline-none"
+              placeholder="Name"
+              className="w-36 rounded-full border border-edge bg-paper px-3 h-10 text-body text-ink"
             />
             <input
               type="url"
               value={webUrl}
               onChange={(e) => setWebUrl(e.target.value)}
               placeholder="https://…"
-              className="flex-1 min-w-[200px] rounded-full border border-white/[0.08] bg-[#141418] px-3.5 py-1.5 text-[12px] text-[#F4F4F5] placeholder-[#686870] focus:outline-none"
+              className="flex-1 min-w-[200px] rounded-full border border-edge bg-paper px-3.5 h-10 text-body text-ink"
             />
             <ActionButton
               size="sm"
@@ -395,17 +395,17 @@ export const ToolsSection: React.FC = () => {
                 setWebUrl('');
               }}
             >
-              Pin URL
+              Pin
             </ActionButton>
           </div>
         </SettingRow>
       </SectionGroup>
 
-      <SectionGroup title="App Profiles & Full Backup">
+      <SectionGroup title="Profiles and backup">
         <SettingRow
           id="row-profiles-backup"
-          label="Setup Profiles"
-          description="Auto-switch wallpaper, skin, and Island rules when launching specific .exe apps."
+          label="Profiles"
+          description="Switch wallpaper and island when certain apps open."
           stacked
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -413,15 +413,15 @@ export const ToolsSection: React.FC = () => {
               type="text"
               value={profileName}
               onChange={(e) => setProfileName(e.target.value)}
-              placeholder="Profile name (e.g. Work)"
-              className="w-44 rounded-full border border-white/[0.08] bg-[#141418] px-3 py-1.5 text-[12px] text-[#F4F4F5] placeholder-[#686870] focus:outline-none"
+              placeholder="Name"
+              className="w-44 rounded-full border border-edge bg-paper px-3 h-10 text-body text-ink"
             />
             <input
               type="text"
               value={profileApps}
               onChange={(e) => setProfileApps(e.target.value)}
-              placeholder="Bound apps (code.exe, figma.exe)"
-              className="flex-1 min-w-[180px] rounded-full border border-white/[0.08] bg-[#141418] px-3.5 py-1.5 font-mono text-[11.5px] text-[#F4F4F5] placeholder-[#686870] focus:outline-none"
+              placeholder="code.exe, figma.exe"
+              className="flex-1 min-w-[180px] rounded-full border border-edge bg-paper px-3.5 h-10 font-mono text-body text-ink"
             />
             <ActionButton
               size="sm"
@@ -437,7 +437,7 @@ export const ToolsSection: React.FC = () => {
                 setProfileApps('');
               }}
             >
-              Save Current
+              Save
             </ActionButton>
           </div>
 
@@ -448,10 +448,10 @@ export const ToolsSection: React.FC = () => {
                 return (
                   <div
                     key={prof.name}
-                    className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[12px] ${
+                    className={`inline-flex items-center gap-2 rounded-full border h-9 px-3.5 text-body ${
                       isAct
-                        ? 'border-white bg-white font-semibold text-[#09090B]'
-                        : 'border-white/[0.08] bg-[#111115] text-[#F4F4F5]'
+                        ? 'border-ink bg-ink font-medium text-paper'
+                        : 'border-line bg-wash text-ink'
                     }`}
                   >
                     <button type="button" onClick={() => void applyProfile(prof.name)}>
@@ -460,7 +460,7 @@ export const ToolsSection: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void deleteProfile(prof.name)}
-                      className={isAct ? 'text-[#09090B]/60' : 'text-[#686870] hover:text-red-300'}
+                      className={isAct ? 'text-paper/75' : 'text-mute hover:text-danger'}
                     >
                       ×
                     </button>
@@ -472,19 +472,19 @@ export const ToolsSection: React.FC = () => {
         </SettingRow>
 
         <SettingRow
-          label="Single-File Configuration Backup"
-          description="Export or restore all Drop settings, playlists, profiles, and snippets (.dropbackup.json)."
+          label="Backup"
+          description="Everything in one file: settings, playlists, profiles and snippets."
         >
           <div className="flex items-center gap-2">
             <ActionButton size="sm" onClick={() => void importBackup()}>
-              Import Backup
+              Restore
             </ActionButton>
             <ActionButton
               size="sm"
               variant="primary"
               onClick={() => void exportBackup()}
             >
-              Export Backup
+              Back up
             </ActionButton>
           </div>
         </SettingRow>

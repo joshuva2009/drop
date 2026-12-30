@@ -3,22 +3,26 @@ import type { NavTab } from '../types/drop';
 export interface NavItemDef {
   id: NavTab;
   label: string;
-  description: string;
 }
 
-export const NAV_ITEMS: NavItemDef[] = [
-  { id: 'wallpapers', label: 'Wallpapers', description: 'Live video & image library, playlists & monitor scaling' },
-  { id: 'appearance', label: 'Appearance', description: 'Island shape, surface material, accent & widget skin' },
-  { id: 'island', label: 'Island', description: 'Dynamic bezel controls, quick apps & bento layout' },
-  { id: 'taskbar', label: 'Taskbar', description: 'Windows 10/11 taskbar transparency, contrast & alignment' },
-  { id: 'widgets', label: 'Widgets', description: 'Native & Rainmeter desktop widgets, scale & data' },
-  { id: 'calls', label: 'Calls', description: 'Mic mute hotkey, speaker/mic switcher & live timer' },
-  { id: 'streaming', label: 'Streaming', description: 'OBS WebSocket v5, export progress, Twitch & capture' },
-  { id: 'gaming', label: 'Gaming', description: 'Auto-pause rules, cold-pause RAM saver & FPS strip' },
-  { id: 'agents', label: 'AI Agents', description: 'Live coding agent sessions, hooks & window focus' },
-  { id: 'tools', label: 'Tools', description: 'Drop Beam QR, File Shelf, Clipboard, Alerts & Profiles' },
-  { id: 'keys', label: 'Keys', description: 'Global Windows hotkeys & emergency shortcuts' },
-  { id: 'general', label: 'General', description: 'Startup, quality tier, GPU codecs, cache & account' },
+/** The header. "Settings" opens General; the rest of SETTINGS_NAV lives inside it. */
+export const TOP_NAV: NavItemDef[] = [
+  { id: 'wallpapers', label: 'Wallpapers' },
+  { id: 'island', label: 'Island' },
+  { id: 'widgets', label: 'Widgets' },
+  { id: 'taskbar', label: 'Taskbar' },
+  { id: 'general', label: 'Settings' },
+];
+
+export const SETTINGS_NAV: NavItemDef[] = [
+  { id: 'general', label: 'General' },
+  { id: 'creators', label: 'Creators' },
+  { id: 'calls', label: 'Calls' },
+  { id: 'streaming', label: 'Streaming' },
+  { id: 'gaming', label: 'Gaming' },
+  { id: 'agents', label: 'AI agents' },
+  { id: 'tools', label: 'Tools' },
+  { id: 'keys', label: 'Shortcuts' },
 ];
 
 export interface SearchableSetting {
@@ -31,78 +35,87 @@ export interface SearchableSetting {
 
 export const SEARCHABLE_SETTINGS: SearchableSetting[] = [
   // Wallpapers
-  { id: 'row-monitor-mode', label: 'Monitor Display Mode', keywords: 'per-monitor clone span multi display', tab: 'wallpapers', section: 'Wallpapers' },
-  { id: 'row-playback-speed', label: 'Playback Speed', keywords: 'rate 0.5x 1.0x 1.5x slow fast motion', tab: 'wallpapers', section: 'Wallpapers' },
-  { id: 'row-fps-scaling', label: 'Frame Cap & Fit/Fill Scaling', keywords: '30 60 fps fill fit mute audio', tab: 'wallpapers', section: 'Wallpapers' },
-  { id: 'row-playlist-rotation', label: 'Playlist Auto-Rotate', keywords: 'shuffle interval timer next wallpaper', tab: 'wallpapers', section: 'Wallpapers' },
+  { id: 'row-monitor-mode', label: 'Multiple displays', keywords: 'per-monitor clone span multi display', tab: 'wallpapers', section: 'Wallpapers' },
+  { id: 'row-playback-speed', label: 'Wallpaper speed', keywords: 'rate 0.5x 1.0x 1.5x slow fast motion', tab: 'wallpapers', section: 'Wallpapers' },
+  { id: 'row-fps-scaling', label: 'Frame rate and fit', keywords: '30 60 fps fill fit mute audio', tab: 'wallpapers', section: 'Wallpapers' },
+  { id: 'row-playlist-rotation', label: 'Change wallpaper on a timer', keywords: 'shuffle interval timer next wallpaper change wallpaper on a timer', tab: 'wallpapers', section: 'Wallpapers' },
 
   // Appearance
-  { id: 'row-island-shape', label: 'Island Geometry Style', keywords: 'notch pill stealth line shape', tab: 'appearance', section: 'Appearance' },
-  { id: 'row-island-surface', label: 'Island Surface Theme', keywords: 'liquid glass clear textured acrylic aero obsidian graphite midnight titanium forest sunset rose peach sakura paper play sync', tab: 'appearance', section: 'Appearance' },
-  { id: 'row-island-accent', label: 'Accent Tint', keywords: 'accent hex color emerald blue amber rose monochrome', tab: 'appearance', section: 'Appearance' },
-  { id: 'row-scrubber-style', label: 'Media Scrubber Style', keywords: 'waveform bar dots timeline visualizer', tab: 'appearance', section: 'Appearance' },
-  { id: 'row-island-motion', label: 'Island Motion Physics', keywords: 'motion fluid 120hz balanced 60fps battery saver spring', tab: 'appearance', section: 'Appearance' },
-  { id: 'row-widget-skin', label: 'Default Widget Skin & Palette', keywords: 'mono play obsidian smoke paper scallop acid lime', tab: 'appearance', section: 'Appearance' },
+  { id: 'row-island-tabs', label: 'What the island shows', keywords: 'tabs icons music controls today files shelf clipboard sound agents alerts capture web declutter', tab: 'island', section: 'Island' },
+  { id: 'row-island-lyrics', label: 'Show lyrics', keywords: 'lyrics lrclib synced song words', tab: 'island', section: 'Island' },
+  { id: 'row-island-shape', label: 'Island shape', keywords: 'notch pill stealth line shape island shape', tab: 'island', section: 'Island' },
+  { id: 'row-island-surface', label: 'Island finish', keywords: 'liquid glass clear textured acrylic aero obsidian graphite midnight titanium forest sunset rose peach sakura paper play sync pearl sand sage blush slate ocean espresso wine plum olive light dark island finish', tab: 'island', section: 'Island' },
+  { id: 'row-island-accent', label: 'Island accent color', keywords: 'accent hex color emerald blue amber rose monochrome island accent color', tab: 'island', section: 'Island' },
+  { id: 'row-scrubber-style', label: 'Music bar', keywords: 'wave waveform bars dots line progress scrubber timeline visualizer', tab: 'island', section: 'Island' },
+  { id: 'row-island-motion', label: 'Island motion', keywords: 'motion fluid 120hz balanced 60fps battery saver spring island motion', tab: 'island', section: 'Island' },
+  { id: 'row-typography', label: 'Island and widget font', keywords: 'font sf pro geist segoe typography', tab: 'general', section: 'General' },
 
   // Island
-  { id: 'row-island-enable', label: 'Enable Drop Island', keywords: 'dynamic island toggle ctrl alt i', tab: 'island', section: 'Island' },
-  { id: 'row-island-offset', label: 'Horizontal Offset & Position', keywords: 'center offset drag notch bezel', tab: 'island', section: 'Island' },
-  { id: 'row-island-fullscreen', label: 'Hide During Fullscreen', keywords: 'fullscreen reminders games overlay', tab: 'island', section: 'Island' },
-  { id: 'row-island-behavior', label: 'Lyrics & Clipboard Alerts', keywords: 'lrclib synced lyrics clipboard toast alert', tab: 'island', section: 'Island' },
-  { id: 'row-island-hydration', label: 'Hydration & Focus Reminders', keywords: 'pomodoro timer hydration break reminder', tab: 'island', section: 'Island' },
-  { id: 'row-island-quick-apps', label: 'Capture & Quick App Slots', keywords: 'launcher shortcuts slots apps', tab: 'island', section: 'Island' },
-  { id: 'row-island-bento', label: 'Bento Utility Slots', keywords: 'worldclock todo weather battery calculator notes calendar', tab: 'island', section: 'Island' },
-  { id: 'row-island-calendar', label: 'Calendar & Next Meeting (.ics)', keywords: 'calendar meeting countdown ics feed google outlook zoom teams join', tab: 'island', section: 'Island' },
+  { id: 'row-island-enable', label: 'Show the island', keywords: 'dynamic island toggle ctrl alt i', tab: 'island', section: 'Island' },
+  { id: 'row-island-offset', label: 'Island position', keywords: 'center offset drag notch bezel island position', tab: 'island', section: 'Island' },
+  { id: 'row-island-fullscreen', label: 'Hide in full screen', keywords: 'fullscreen reminders games overlay', tab: 'island', section: 'Island' },
+  { id: 'row-island-behavior', label: 'Show what I copy', keywords: 'clipboard copied text toast alert', tab: 'island', section: 'Island' },
+  { id: 'row-island-hydration', label: 'Water reminder', keywords: 'pomodoro timer hydration break reminder', tab: 'island', section: 'Island' },
+  { id: 'row-island-quick-apps', label: 'Quick apps', keywords: 'launcher shortcuts slots apps', tab: 'island', section: 'Island' },
+  { id: 'row-island-bento', label: 'Today cards', keywords: 'quick cards bento world clock todo weather battery focus timer pc load calendar', tab: 'island', section: 'Island' },
+  { id: 'row-island-calendar', label: 'Calendar link', keywords: 'calendar meeting countdown ics feed google outlook zoom teams join', tab: 'island', section: 'Island' },
 
   // Taskbar
-  { id: 'row-taskbar-translucent', label: 'Enable Translucent Windows Taskbar', keywords: 'translucenttb translucent transparent blur acrylic clear liquid glass opaque windows taskbar xaml tap', tab: 'taskbar', section: 'Taskbar' },
-  { id: 'row-taskbar-presets', label: 'One-Click Taskbar Presets', keywords: 'clear blur acrylic opaque liquid glass aero midnight paper normal taskbar preset', tab: 'taskbar', section: 'Taskbar' },
-  { id: 'row-taskbar-enhancements', label: 'Smart Contrast, Sync Tint & Alignment', keywords: 'auto contrast white wallpaper legibility sync pack tint center left alignment auto hide', tab: 'taskbar', section: 'Taskbar' },
-  { id: 'row-taskbar-rules', label: 'Dynamic Taskbar State Rules', keywords: 'desktop visible window maximized start menu battery saver top border hairline opacity', tab: 'taskbar', section: 'Taskbar' },
-  { id: 'row-taskbar-ignored', label: 'Ignored Executables', keywords: 'ignored apps process exclude taskbar trigger', tab: 'taskbar', section: 'Taskbar' },
-  { id: 'row-start-launcher', label: 'Drop Start Launcher', keywords: 'spotlight search launcher ctrl alt space', tab: 'taskbar', section: 'Taskbar' },
+  { id: 'row-taskbar-translucent', label: 'Style the taskbar', keywords: 'translucenttb translucent transparent blur acrylic clear liquid glass opaque windows taskbar xaml tap enable translucent windows taskbar', tab: 'taskbar', section: 'Taskbar' },
+  { id: 'row-taskbar-presets', label: 'Taskbar finish', keywords: 'finish gradient fade blend clear blur acrylic opaque liquid glass aero midnight paper normal taskbar preset oneclick taskbar presets', tab: 'taskbar', section: 'Taskbar' },
+  { id: 'row-taskbar-rounded', label: 'Taskbar shape', keywords: 'dock floating rounded capsule shelf corners edge taskbar shape', tab: 'taskbar', section: 'Taskbar' },
+  { id: 'row-taskbar-enhancements', label: 'Keep taskbar icons readable', keywords: 'auto contrast white wallpaper legibility sync pack tint center left alignment auto hide smart contrast sync tint  alignment', tab: 'taskbar', section: 'Taskbar' },
+  { id: 'row-taskbar-rules', label: 'Taskbar looks for different moments', keywords: 'desktop visible window maximized start menu battery saver top border hairline opacity dynamic taskbar state rules', tab: 'taskbar', section: 'Taskbar' },
+  { id: 'row-taskbar-ignored', label: 'Apps the taskbar ignores', keywords: 'ignored apps process exclude taskbar trigger ignored executables', tab: 'taskbar', section: 'Taskbar' },
+  { id: 'row-start-launcher', label: 'Drop launcher', keywords: 'spotlight search launcher ctrl alt space drop start launcher', tab: 'taskbar', section: 'Taskbar' },
 
   // Widgets
-  { id: 'row-widget-grid', label: 'Desktop Widgets Grid', keywords: 'mond nothing visualizer bars circle gauges cleartext gif playtime social ticker clock weather', tab: 'widgets', section: 'Widgets' },
-  { id: 'row-widget-lock', label: 'Lock Layout & Sync', keywords: 'click through lock unlock sync apply share code', tab: 'widgets', section: 'Widgets' },
-  { id: 'row-widget-content', label: 'Widget Content & Data Feeds', keywords: 'quote countdown photo gif weather city worldclock github social stock ticker', tab: 'widgets', section: 'Widgets' },
+  { id: 'row-widget-grid', label: 'Widget gallery', keywords: 'mond nothing visualizer bars circle gauges cleartext gif playtime social ticker clock weather desktop widgets grid', tab: 'widgets', section: 'Widgets' },
+  { id: 'row-widget-finish', label: 'Widget finish', keywords: 'finish glass paper sand outline frameless accent corners edge border widget look', tab: 'widgets', section: 'Widgets' },
+  { id: 'row-widget-lock', label: 'Lock and snap widgets', keywords: 'click through lock unlock sync apply share code lock layout  sync', tab: 'widgets', section: 'Widgets' },
+  { id: 'row-widget-content', label: 'Widgets on your desktop', keywords: 'quote countdown photo gif weather city worldclock github social stock ticker widget content  data feeds', tab: 'widgets', section: 'Widgets' },
 
   // Calls
-  { id: 'row-mic-mute', label: 'Global Microphone Mute', keywords: 'mic mute ctrl alt m headset call', tab: 'calls', section: 'Calls' },
-  { id: 'row-camera-mirror', label: 'Camera Mirror Preview', keywords: 'webcam camera mirror video check call island', tab: 'calls', section: 'Calls' },
-  { id: 'row-master-volume', label: 'System Output Volume', keywords: 'speaker mute volume audio chime', tab: 'calls', section: 'Calls' },
-  { id: 'row-audio-devices', label: 'Output & Input Devices', keywords: 'speakers headphones microphone switch default device', tab: 'calls', section: 'Calls' },
+  { id: 'row-mic-mute', label: 'Microphone', keywords: 'mic mute ctrl alt m headset call global microphone mute', tab: 'calls', section: 'Calls' },
+  { id: 'row-camera-mirror', label: 'Camera check', keywords: 'webcam camera mirror video check call island camera mirror preview', tab: 'calls', section: 'Calls' },
+  { id: 'row-master-volume', label: 'Volume', keywords: 'speaker mute volume audio chime system output volume', tab: 'calls', section: 'Calls' },
+  { id: 'row-audio-devices', label: 'Speakers and microphones', keywords: 'speakers headphones microphone switch default device output  input devices', tab: 'calls', section: 'Calls' },
 
   // Streaming
-  { id: 'row-obs-ws', label: 'OBS WebSocket v5', keywords: 'obs record stream 4455 password rec live pill', tab: 'streaming', section: 'Streaming' },
-  { id: 'row-export-watcher', label: 'Render / Export Progress', keywords: 'davinci blender ffmpeg webhook /v1/progress', tab: 'streaming', section: 'Streaming' },
-  { id: 'row-twitch-chat', label: 'Twitch IRC Chat Feed', keywords: 'twitch channel chat island', tab: 'streaming', section: 'Streaming' },
-  { id: 'row-screen-capture', label: 'Screen Recorder & Screenshot', keywords: 'record mp4 screenshot shelf capture', tab: 'streaming', section: 'Streaming' },
+  { id: 'row-obs-ws', label: 'Connect to OBS', keywords: 'obs record stream 4455 password rec live pill obs websocket v5', tab: 'streaming', section: 'Streaming' },
+  { id: 'row-export-watcher', label: 'Export progress', keywords: 'davinci blender ffmpeg webhook /v1/progress render  export progress', tab: 'streaming', section: 'Streaming' },
+  { id: 'row-twitch-chat', label: 'Twitch chat', keywords: 'twitch channel chat island twitch irc chat feed', tab: 'streaming', section: 'Streaming' },
+  { id: 'row-screen-capture', label: 'Capture the screen', keywords: 'record mp4 screenshot shelf capture screen recorder  screenshot', tab: 'streaming', section: 'Streaming' },
 
   // Gaming
-  { id: 'row-auto-pause', label: 'Smart Auto-Pause Rules', keywords: 'fullscreen maximized battery 0% gpu', tab: 'gaming', section: 'Gaming' },
-  { id: 'row-cold-pause', label: 'Cold-Pause Decoder Release', keywords: 'cold pause sec decoder memory ram', tab: 'gaming', section: 'Gaming' },
-  { id: 'row-game-strip', label: 'ETW FPS & Frametime Strip', keywords: 'fps 1% low etw dxgi dwm cpu ram vram overlay', tab: 'gaming', section: 'Gaming' },
+  { id: 'row-auto-pause', label: 'Pause wallpaper by itself', keywords: 'fullscreen maximized battery 0% gpu smart autopause rules', tab: 'gaming', section: 'Gaming' },
+  { id: 'row-cold-pause', label: 'Free up memory after', keywords: 'cold pause sec decoder memory ram coldpause decoder release', tab: 'gaming', section: 'Gaming' },
+  { id: 'row-game-strip', label: 'FPS bar', keywords: 'fps 1% low etw dxgi dwm cpu ram vram overlay etw fps  frametime strip', tab: 'gaming', section: 'Gaming' },
 
   // AI Agents
-  { id: 'row-agent-hub', label: 'AI Agent Hub & Process Watcher', keywords: 'claude codex antigravity gemini hermes opencode hook', tab: 'agents', section: 'AI Agents' },
-  { id: 'row-agent-sessions', label: 'Active Agent Sessions', keywords: 'focus dismiss tokens progress', tab: 'agents', section: 'AI Agents' },
+  { id: 'row-agent-hub', label: 'Listen for agents', keywords: 'claude codex antigravity gemini hermes opencode hook ai agent hub  process watcher', tab: 'agents', section: 'AI Agents' },
+  { id: 'row-agent-sessions', label: 'Running agents', keywords: 'focus dismiss tokens progress active agent sessions', tab: 'agents', section: 'AI Agents' },
 
   // Tools
-  { id: 'row-drop-beam', label: 'Drop Beam Wi-Fi PC Deck', keywords: 'qr pin phone wifi upload download trackpad remote', tab: 'tools', section: 'Tools' },
-  { id: 'row-file-shelf', label: 'OLE Drag File Shelf', keywords: 'shelf drag drop parked files', tab: 'tools', section: 'Tools' },
-  { id: 'row-clipboard', label: 'Encrypted Clipboard & Snippets', keywords: 'dpapi clipboard history snippets pin recopy', tab: 'tools', section: 'Tools' },
-  { id: 'row-notifications', label: 'Notifications Mirror', keywords: 'windows toast notifications unread webhook', tab: 'tools', section: 'Tools' },
-  { id: 'row-web-drawer', label: 'Zero-RAM Web Drawer', keywords: 'youtube music twitch chat claude url', tab: 'tools', section: 'Tools' },
-  { id: 'row-profiles-backup', label: 'App Profiles & Backup', keywords: 'profiles exe export import dropbackup', tab: 'tools', section: 'Tools' },
+  { id: 'row-drop-beam', label: 'Drop Beam', keywords: 'qr pin phone wifi upload download trackpad remote drop beam wifi pc deck', tab: 'tools', section: 'Tools' },
+  { id: 'row-file-shelf', label: 'File shelf', keywords: 'shelf drag drop parked files ole drag file shelf', tab: 'tools', section: 'Tools' },
+  { id: 'row-clipboard', label: 'Clipboard and snippets', keywords: 'dpapi clipboard history snippets pin recopy encrypted clipboard  snippets', tab: 'tools', section: 'Tools' },
+  { id: 'row-notifications', label: 'Collect notifications', keywords: 'windows toast notifications unread webhook notifications mirror', tab: 'tools', section: 'Tools' },
+  { id: 'row-web-drawer', label: 'Web drawer', keywords: 'youtube music twitch chat claude url zeroram web drawer', tab: 'tools', section: 'Tools' },
+  { id: 'row-profiles-backup', label: 'Profiles and backup', keywords: 'profiles exe export import dropbackup app profiles  backup', tab: 'tools', section: 'Tools' },
 
   // Keys
-  { id: 'row-hotkeys-toggle', label: 'Global Hotkeys Master Switch', keywords: 'shortcuts ctrl alt p l n i m g space', tab: 'keys', section: 'Keys' },
+  { id: 'row-hotkeys-toggle', label: 'Keyboard shortcuts', keywords: 'shortcuts ctrl alt p l n i m g space global hotkeys master switch', tab: 'keys', section: 'Shortcuts' },
+
+  // Creators
+  { id: 'row-creators-workshop', label: 'Creators Workshop', keywords: 'upload video mp4 8k creator scene editor publish pack', tab: 'creators', section: 'Creators' },
 
   // General
-  { id: 'row-startup', label: 'Launch Drop on Startup', keywords: 'windows boot login registry', tab: 'general', section: 'General' },
-  { id: 'row-video-quality', label: 'Streaming Video Quality Tier', keywords: 'balanced 1080p ultra 4k av1 hevc', tab: 'general', section: 'General' },
-  { id: 'row-gpu-diagnostics', label: 'GPU & Hardware Codec Diagnostics', keywords: 'adapter av1 hevc h264 dxgi ram', tab: 'general', section: 'General' },
-  { id: 'row-core-engine', label: 'Engine Control & Logs', keywords: 'restart drop_core logs cache storage', tab: 'general', section: 'General' },
-  { id: 'row-cloud-account', label: 'Cloud Account & Sign In', keywords: 'supabase sign in out account', tab: 'general', section: 'General' },
+  { id: 'row-updates', label: 'Updates', keywords: 'check for updates version github release', tab: 'general', section: 'General' },
+  { id: 'row-studio-theme', label: 'Light or dark', keywords: 'dark mode light mode night theme black white system studio', tab: 'general', section: 'General' },
+  { id: 'row-startup', label: 'Start with Windows', keywords: 'windows boot login registry launch drop on startup', tab: 'general', section: 'General' },
+  { id: 'row-video-quality', label: 'Wallpaper quality', keywords: 'balanced 1080p ultra 4k av1 hevc streaming video quality tier', tab: 'general', section: 'General' },
+  { id: 'row-gpu-diagnostics', label: 'Graphics card and video formats', keywords: 'adapter av1 hevc h264 dxgi ram gpu  hardware codec diagnostics', tab: 'general', section: 'General' },
+  { id: 'row-core-engine', label: 'Engine', keywords: 'restart drop_core logs cache storage engine control  logs', tab: 'general', section: 'General' },
+  { id: 'row-cloud-account', label: 'Account', keywords: 'supabase sign in out account cloud account  sign in', tab: 'general', section: 'General' },
 ];

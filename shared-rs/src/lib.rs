@@ -208,6 +208,15 @@ fn default_tuck_mode() -> String {
     "any_app".to_string()
 }
 
+fn default_nav_tabs() -> Vec<String> {
+    vec![
+        "music".to_string(),
+        "controls".to_string(),
+        "bento".to_string(),
+        "shelf".to_string(),
+    ]
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct IslandConfig {
@@ -223,6 +232,8 @@ pub struct IslandConfig {
     pub smart_dodge: bool,
     #[serde(default = "default_tuck_mode")]
     pub tuck_mode: String,
+    #[serde(default = "default_nav_tabs")]
+    pub nav_tabs: Vec<String>,
     pub reminders_over_fullscreen: bool,
     pub clipboard_alerts: bool,
     pub lyrics_enabled: bool,
@@ -247,6 +258,7 @@ impl Default for IslandConfig {
             hide_on_fullscreen: true,
             smart_dodge: true,
             tuck_mode: default_tuck_mode(),
+            nav_tabs: default_nav_tabs(),
             reminders_over_fullscreen: true,
             clipboard_alerts: true,
             lyrics_enabled: false,

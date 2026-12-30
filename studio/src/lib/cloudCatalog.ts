@@ -67,8 +67,71 @@ export interface CreatorInvite {
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
 const SUPABASE_ANON_KEY =
   (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
+export const CLOUDFLARE_API_URL =
+  ((import.meta.env.VITE_CLOUDFLARE_API_URL as string | undefined)?.trim() ?? '').replace(/\/+$/, '');
 
-export const isCloudConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+export const isCloudflareConfigured = Boolean(CLOUDFLARE_API_URL);
+export const isCloudConfigured = Boolean((SUPABASE_URL && SUPABASE_ANON_KEY) || CLOUDFLARE_API_URL);
+
+export async function fetchCloudflareWallpapers(): Promise<CloudWallpaper[]> {
+  if (!CLOUDFLARE_API_URL) return [];
+  const resp = await fetch(`${CLOUDFLARE_API_URL}/api/wallpapers`);
+  if (!resp.ok) return [];
+  const data = (await resp.json()) as { wallpapers?: CloudWallpaper[] };
+  return Array.isArray(data.wallpapers) ? data.wallpapers : [];
+}
+
+export async function incrementCloudflareDownload(idOrSlug: string): Promise<void> {
+  if (!CLOUDFLARE_API_URL) return;
+  await fetch(`${CLOUDFLARE_API_URL}/api/wallpapers/${encodeURIComponent(idOrSlug)}/download`, {
+    method: 'POST',
+  }).catch(() => {});
+}
+
+export async function applyCloudflareCreator(
+  displayName: string,
+  portfolioUrl?: string,
+): Promise<boolean> {
+  if (!CLOUDFLARE_API_URL) return false;
+  const resp = await fetch(`${CLOUDFLARE_API_URL}/api/creator/apply`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      display_name: displayName,
+      portfolio_url: portfolioUrl || null,
+    }),
+  });
+  return resp.ok;
+}
+
+export async function uploadCloudflareWallpaper(params: {
+  token: string;
+  file: File;
+  thumb?: File | null;
+  title: string;
+  category?: string;
+  tone?: 'dark' | 'light';
+  tags?: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (!CLOUDFLARE_API_URL) return { ok: false, error: 'Cloudflare API URL not configured' };
+  const fd = new FormData();
+  fd.append('file', params.file);
+  if (params.thumb) fd.append('thumb', params.thumb);
+  fd.append('title', params.title);
+  fd.append('category', params.category ?? 'minimal');
+  fd.append('tone', params.tone ?? 'dark');
+  fd.append('tags', params.tags ?? '');
+  const resp = await fetch(`${CLOUDFLARE_API_URL}/api/creator/upload`, {
+    method: 'POST',
+    headers: { 'X-Creator-Token': params.token },
+    body: fd,
+  });
+  if (!resp.ok) {
+    const err = (await resp.json().catch(() => ({}))) as { error?: string };
+    return { ok: false, error: err.error || `HTTP ${resp.status}` };
+  }
+  return { ok: true };
+}
 
 let clientSingleton: SupabaseClient | null = null;
 
@@ -94,16 +157,16 @@ export const DEMO_EXPLORE_WALLPAPERS: CloudWallpaper[] = [
     media_kind: 'image',
     category: 'monochrome',
     tone: 'dark',
-    tags: ['minimal', 'dark', 'mond'],
-    width: 3840,
-    height: 2160,
+    tags: ['minimal', 'dark', '8k', 'mond'],
+    width: 7680,
+    height: 4320,
     fps: null,
     duration_sec: null,
-    size_bytes: 0,
+    size_bytes: 6400000,
     sha256: '',
-    thumb_url: '',
+    thumb_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=960&q=85&fm=jpg',
     preview_url: null,
-    file_url: '',
+    file_url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=7680&q=95&fm=jpg',
     r2_object_key: '',
     r2_thumb_key: '',
     license: 'drop_original',
@@ -125,16 +188,16 @@ export const DEMO_EXPLORE_WALLPAPERS: CloudWallpaper[] = [
     media_kind: 'image',
     category: 'minimal',
     tone: 'light',
-    tags: ['milk', 'light', 'editorial'],
-    width: 3840,
-    height: 2160,
+    tags: ['milk', 'light', '8k', 'editorial'],
+    width: 7680,
+    height: 4320,
     fps: null,
     duration_sec: null,
-    size_bytes: 0,
+    size_bytes: 5800000,
     sha256: '',
-    thumb_url: '',
+    thumb_url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=960&q=85&fm=jpg',
     preview_url: null,
-    file_url: '',
+    file_url: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=7680&q=95&fm=jpg',
     r2_object_key: '',
     r2_thumb_key: '',
     license: 'drop_original',
@@ -153,19 +216,19 @@ export const DEMO_EXPLORE_WALLPAPERS: CloudWallpaper[] = [
     creator_id: 'friend-1',
     creator_name: 'kaito',
     is_official: false,
-    media_kind: 'video',
+    media_kind: 'image',
     category: 'anime',
     tone: 'dark',
-    tags: ['anime', 'rain', 'loop'],
-    width: 2560,
-    height: 1440,
-    fps: 60,
-    duration_sec: 12,
-    size_bytes: 0,
+    tags: ['night', '8k', 'stars'],
+    width: 7680,
+    height: 4320,
+    fps: null,
+    duration_sec: null,
+    size_bytes: 7200000,
     sha256: '',
-    thumb_url: '',
+    thumb_url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=960&q=85&fm=jpg',
     preview_url: null,
-    file_url: '',
+    file_url: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=7680&q=95&fm=jpg',
     r2_object_key: '',
     r2_thumb_key: '',
     license: 'ai_original',
@@ -187,16 +250,16 @@ export const DEMO_EXPLORE_WALLPAPERS: CloudWallpaper[] = [
     media_kind: 'image',
     category: 'nature',
     tone: 'dark',
-    tags: ['nature', '4k', 'calm'],
-    width: 3840,
-    height: 2160,
+    tags: ['nature', '8k', 'calm'],
+    width: 7680,
+    height: 4320,
     fps: null,
     duration_sec: null,
-    size_bytes: 0,
+    size_bytes: 6900000,
     sha256: '',
-    thumb_url: '',
+    thumb_url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=960&q=85&fm=jpg',
     preview_url: null,
-    file_url: '',
+    file_url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=7680&q=95&fm=jpg',
     r2_object_key: '',
     r2_thumb_key: '',
     license: 'cc0',

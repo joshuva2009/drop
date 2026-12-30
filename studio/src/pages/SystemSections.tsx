@@ -1,5 +1,5 @@
-import React, { useEffect } from 'react';
-import { Copy } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Copy, RefreshCw } from 'lucide-react';
 import {
   ActionButton,
   CleanSlider,
@@ -10,7 +10,9 @@ import {
   SettingRow,
 } from '../components/SettingRow';
 import { openLogsFolder } from '../lib/tauriBridge';
+import { setThemeMode, useTheme, type ThemeMode } from '../lib/theme';
 import { useDropStore } from '../store/useDropStore';
+import type { FontFamilyOption } from '../types/drop';
 
 function formatCallDuration(totalSec: number): string {
   const m = Math.floor(totalSec / 60);
@@ -37,32 +39,32 @@ export const CallsSection: React.FC = () => {
   }, [refreshAudioDevices]);
 
   return (
-    <div className="animate-page-enter mx-auto max-w-[760px] pb-16">
+    <div className="animate-page-enter">
       <PageHeader
-        title="Calls & Audio"
-        subtitle="Instant Core Audio mic mute, endpoint routing, and live call timer detection."
+        title="Calls"
+        subtitle="Your microphone, camera and speakers."
         right={
           <div className="flex items-center gap-2">
             <ActionButton size="sm" onClick={() => void playAudioTestChime()}>
-              Test Chime
+              Test sound
             </ActionButton>
             <ActionButton size="sm" onClick={() => void refreshAudioDevices()}>
-              Refresh Devices
+              Refresh
             </ActionButton>
           </div>
         }
       />
 
-      <SectionGroup title="Microphone & Call Timer">
+      <SectionGroup title="During a call">
         <SettingRow
           id="row-mic-mute"
-          label="Global Capture Mute"
-          description={`Press Ctrl+Alt+M anywhere · Camera: ${hasCamera ? 'Detected' : 'Not detected'}`}
+          label="Microphone"
+          description="Mute from anywhere with Ctrl+Alt+M."
         >
           <div className="flex items-center gap-3">
-            <span className="tabular-nums font-mono text-[11.5px] text-[#8E8E96]">
+            <span className="tabular-nums text-caption text-mute">
               {audioState.call_active
-                ? `In Call · ${formatCallDuration(audioState.call_seconds)}`
+                ? `In a call, ${formatCallDuration(audioState.call_seconds)}`
                 : 'No active call'}
             </span>
             <ActionButton
@@ -70,29 +72,33 @@ export const CallsSection: React.FC = () => {
               variant={audioState.mic_muted ? 'danger' : 'primary'}
               onClick={() => void toggleMicMute()}
             >
-              {audioState.mic_muted ? 'Mic Muted' : 'Mic Live'}
+              {audioState.mic_muted ? 'Unmute' : 'Mute'}
             </ActionButton>
           </div>
         </SettingRow>
 
         <SettingRow
           id="row-camera-mirror"
-          label="Camera Mirror (Island Audio Tab)"
-          description="Lazily opens your webcam inside Drop Island so you can check lighting before a call. 0% CPU when closed."
+          label="Camera check"
+          description={
+            hasCamera
+              ? 'See yourself in the island before you join.'
+              : 'No camera found.'
+          }
         >
           <ActionButton
             size="sm"
             variant={cameraMirrorActive ? 'primary' : 'secondary'}
             onClick={() => void toggleCameraMirror()}
           >
-            {cameraMirrorActive ? 'Mirror Active (Stop)' : 'Preview Camera Mirror'}
+            {cameraMirrorActive ? 'Stop' : 'Open camera'}
           </ActionButton>
         </SettingRow>
 
         <SettingRow
           id="row-master-volume"
-          label="Master Output Volume"
-          description="Direct Windows WASAPI endpoint gain."
+          label="Volume"
+          description="The Windows volume for this PC."
         >
           <div className="flex items-center gap-3">
             <CleanSlider
@@ -113,16 +119,16 @@ export const CallsSection: React.FC = () => {
         </SettingRow>
       </SectionGroup>
 
-      <SectionGroup title="Audio Routing">
+      <SectionGroup title="Devices">
         <SettingRow
           id="row-audio-devices"
-          label="Playback Output (Speakers / Headphones)"
-          description="Click any endpoint to make it Windows default."
+          label="Speakers"
+          description="Choose where sound plays."
           stacked
         >
           {audioRenderDevices.length === 0 ? (
-            <div className="text-[12px] text-[#686870]">
-              Connect drop_core.exe to enumerate Windows output devices.
+            <div className="text-body text-mute">
+              Nothing to show while the engine is offline.
             </div>
           ) : (
             <div className="space-y-1">
@@ -131,15 +137,15 @@ export const CallsSection: React.FC = () => {
                   key={d.id}
                   type="button"
                   onClick={() => void setDefaultAudioDevice(d.id)}
-                  className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2 text-left text-[12.5px] transition ${
+                  className={`flex w-full items-center justify-between rounded-[2px] border px-3.5 py-2 text-left text-body transition ${
                     d.is_default
-                      ? 'border-white/30 bg-[#16161B] font-medium text-[#F4F4F5]'
-                      : 'border-white/[0.06] bg-[#111115] text-[#8E8E96] hover:border-white/15 hover:text-[#F4F4F5]'
+                      ? 'border-ink bg-wash font-medium text-ink'
+                      : 'border-line bg-wash text-mute hover:border-ink hover:text-ink'
                   }`}
                 >
                   <span className="truncate">{d.name}</span>
                   {d.is_default && (
-                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#09090B]">
+                    <span className="rounded-full bg-ink px-2 py-0.5 text-caption font-medium text-paper">
                       Default
                     </span>
                   )}
@@ -150,13 +156,13 @@ export const CallsSection: React.FC = () => {
         </SettingRow>
 
         <SettingRow
-          label="Capture Input (Microphones)"
-          description="Switch active communications microphone immediately."
+          label="Microphones"
+          description="Choose what other people hear you through."
           stacked
         >
           {audioCaptureDevices.length === 0 ? (
-            <div className="text-[12px] text-[#686870]">
-              No active input endpoints listed yet.
+            <div className="text-body text-mute">
+              No microphones found yet.
             </div>
           ) : (
             <div className="space-y-1">
@@ -165,15 +171,15 @@ export const CallsSection: React.FC = () => {
                   key={d.id}
                   type="button"
                   onClick={() => void setDefaultAudioDevice(d.id)}
-                  className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2 text-left text-[12.5px] transition ${
+                  className={`flex w-full items-center justify-between rounded-[2px] border px-3.5 py-2 text-left text-body transition ${
                     d.is_default
-                      ? 'border-white/30 bg-[#16161B] font-medium text-[#F4F4F5]'
-                      : 'border-white/[0.06] bg-[#111115] text-[#8E8E96] hover:border-white/15 hover:text-[#F4F4F5]'
+                      ? 'border-ink bg-wash font-medium text-ink'
+                      : 'border-line bg-wash text-mute hover:border-ink hover:text-ink'
                   }`}
                 >
                   <span className="truncate">{d.name}</span>
                   {d.is_default && (
-                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#09090B]">
+                    <span className="rounded-full bg-ink px-2 py-0.5 text-caption font-medium text-paper">
                       Default
                     </span>
                   )}
@@ -199,20 +205,20 @@ export const StreamingSection: React.FC = () => {
   const showToast = useDropStore((s) => s.showToast);
 
   return (
-    <div className="animate-page-enter mx-auto max-w-[760px] pb-16">
+    <div className="animate-page-enter">
       <PageHeader
-        title="Streaming & Capture"
-        subtitle="Lazy OBS WebSocket v5 REC/LIVE telemetry, local screen capture, and export webhooks."
+        title="Streaming"
+        subtitle="Recording, OBS and Twitch in the island."
       />
 
-      <SectionGroup title="Screen Capture">
+      <SectionGroup title="Screen">
         <SettingRow
           id="row-screen-capture"
-          label="Native Screen Recorder & Screenshot"
+          label="Capture the screen"
           description={
             captureState.recording
-              ? `Recording MP4 · ${formatCallDuration(captureState.elapsed_sec)} elapsed`
-              : 'Automatically pins saved MP4 clips & PNG screenshots onto your File Shelf.'
+              ? `Recording, ${formatCallDuration(captureState.elapsed_sec)}`
+              : 'Recordings and screenshots land on your file shelf.'
           }
         >
           <div className="flex items-center gap-2">
@@ -224,28 +230,28 @@ export const StreamingSection: React.FC = () => {
               variant={captureState.recording ? 'danger' : 'primary'}
               onClick={() => void toggleScreenRecording()}
             >
-              {captureState.recording ? 'Stop Recording' : 'Record Screen'}
+              {captureState.recording ? 'Stop' : 'Record'}
             </ActionButton>
           </div>
         </SettingRow>
       </SectionGroup>
 
-      <SectionGroup title="OBS Studio (WebSocket v5)">
+      <SectionGroup title="OBS Studio">
         <SettingRow
           id="row-obs-ws"
-          label="Enable OBS WebSocket Client"
-          description={`Status: ${streamTools.obs_connected ? 'Connected' : streamTools.obs_status}`}
+          label="Connect to OBS"
+          description={streamTools.obs_connected ? 'Connected.' : 'Not connected.'}
         >
           <CleanToggle
             checked={streamToolsConfig.obs_enabled}
             onChange={(obs_enabled) => void updateStreamToolsConfig({ obs_enabled })}
-            label="Enable OBS WebSocket"
+            label="Connect to OBS"
           />
         </SettingRow>
 
         <SettingRow
-          label="Server Host, Port & Password"
-          description="Defaults to local OBS Studio WebSocket v5 on port 4455."
+          label="Address and password"
+          description="From OBS, under Tools, WebSocket Server Settings."
           stacked
         >
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -256,7 +262,7 @@ export const StreamingSection: React.FC = () => {
                 void updateStreamToolsConfig({ obs_host: e.target.value })
               }
               placeholder="127.0.0.1"
-              className="rounded-xl border border-white/[0.08] bg-[#141418] px-3 py-1.5 font-mono text-[12px] text-[#F4F4F5] focus:outline-none"
+              className="rounded-full border border-edge bg-paper px-3 h-10 text-body text-ink"
             />
             <input
               type="number"
@@ -265,7 +271,7 @@ export const StreamingSection: React.FC = () => {
                 void updateStreamToolsConfig({ obs_port: Number(e.target.value) || 4455 })
               }
               placeholder="4455"
-              className="tabular-nums rounded-xl border border-white/[0.08] bg-[#141418] px-3 py-1.5 font-mono text-[12px] text-[#F4F4F5] focus:outline-none"
+              className="tabular-nums rounded-full border border-edge bg-paper px-3 h-10 text-body text-ink"
             />
             <input
               type="password"
@@ -274,7 +280,7 @@ export const StreamingSection: React.FC = () => {
                 void updateStreamToolsConfig({ obs_password: e.target.value })
               }
               placeholder="Password (optional)"
-              className="rounded-xl border border-white/[0.08] bg-[#141418] px-3 py-1.5 text-[12px] text-[#F4F4F5] focus:outline-none"
+              className="rounded-full border border-edge bg-paper px-3 h-10 text-body text-ink"
             />
           </div>
           {streamToolsConfig.obs_enabled && (
@@ -284,25 +290,25 @@ export const StreamingSection: React.FC = () => {
                 variant={streamTools.recording ? 'danger' : 'secondary'}
                 onClick={() => void toggleObsRecord()}
               >
-                {streamTools.recording ? `REC ${streamTools.record_timecode}` : 'Toggle Record'}
+                {streamTools.recording ? `REC ${streamTools.record_timecode}` : 'Start recording'}
               </ActionButton>
               <ActionButton
                 size="sm"
                 variant={streamTools.streaming ? 'primary' : 'secondary'}
                 onClick={() => void toggleObsStream()}
               >
-                {streamTools.streaming ? `LIVE ${streamTools.stream_timecode}` : 'Toggle Stream'}
+                {streamTools.streaming ? `LIVE ${streamTools.stream_timecode}` : 'Go live'}
               </ActionButton>
             </div>
           )}
         </SettingRow>
       </SectionGroup>
 
-      <SectionGroup title="Creator Feeds">
+      <SectionGroup title="Feeds">
         <SettingRow
           id="row-export-watcher"
-          label="Render / Export Progress Watcher"
-          description="Push DaVinci, Blender, or FFmpeg progress to POST http://127.0.0.1:47832/v1/progress."
+          label="Export progress"
+          description="Shows render progress from apps that can send it to this address."
         >
           <div className="flex items-center gap-2">
             <ActionButton
@@ -315,7 +321,7 @@ export const StreamingSection: React.FC = () => {
               }}
             >
               <Copy className="h-3 w-3" />
-              <span>Copy URL</span>
+              <span>Copy address</span>
             </ActionButton>
             <CleanToggle
               checked={streamToolsConfig.watch_exports}
@@ -329,11 +335,11 @@ export const StreamingSection: React.FC = () => {
 
         <SettingRow
           id="row-twitch-chat"
-          label="Twitch IRC Live Chat"
+          label="Twitch chat"
           description={
             streamTools.twitch_connected
               ? `Connected to #${streamTools.twitch_channel}`
-              : 'Read-only chat inside Drop Island Stream tab.'
+              : 'Read your chat in the island.'
           }
         >
           <div className="flex items-center gap-2">
@@ -344,7 +350,7 @@ export const StreamingSection: React.FC = () => {
                 void updateStreamToolsConfig({ twitch_channel: e.target.value })
               }
               placeholder="channel"
-              className="w-36 rounded-full border border-white/[0.08] bg-[#141418] px-3 py-1 text-[12px] text-[#F4F4F5] focus:outline-none"
+              className="w-36 rounded-full border border-edge bg-paper px-3 h-10 text-body text-ink"
             />
             <CleanToggle
               checked={streamToolsConfig.twitch_enabled}
@@ -373,38 +379,42 @@ export const GamingSection: React.FC = () => {
   const toggleGameStrip = useDropStore((s) => s.toggleGameStrip);
 
   return (
-    <div className="animate-page-enter mx-auto max-w-[760px] pb-16">
+    <div className="animate-page-enter">
       <PageHeader
-        title="Gaming & Power"
-        subtitle="Zero-GPU fullscreen hibernation plus anti-cheat safe ETW frame pacing telemetry."
+        title="Gaming"
+        subtitle="Drop gets out of the way while you play."
         right={
           <ActionButton
             size="sm"
             variant={gameStripSnapshot.active ? 'primary' : 'secondary'}
             onClick={() => void toggleGameStrip()}
           >
-            {gameStripSnapshot.active ? 'Hide FPS Strip' : 'Show FPS Strip (Ctrl+Alt+G)'}
+            {gameStripSnapshot.active ? 'Hide FPS bar' : 'Show FPS bar'}
           </ActionButton>
         }
       />
 
-      <SectionGroup title="Smart Auto-Pause">
+      <SectionGroup title="Pausing">
         <SettingRow
           id="row-auto-pause"
-          label="Enable Auto-Pause"
-          description={`Current reason: ${pauseReason === 'none' ? 'playing' : pauseReason.replace('_', ' ')}`}
+          label="Pause by itself"
+          description={
+            pauseReason === 'none'
+              ? 'Playing right now.'
+              : `Paused right now: ${pauseReason.replace(/_/g, ' ')}.`
+          }
         >
           <CleanToggle
             checked={autoPauseFullscreen}
             onChange={(v) => void updateAutoPauseSettings({ fullscreen: v })}
-            label="Enable auto-pause"
+            label="Pause by itself"
           />
         </SettingRow>
 
         <SettingRow
           id="row-auto-pause-mode"
-          label="Auto-Pause Trigger"
-          description="Any Window pauses immediately when any app opens on the monitor (0% GPU)."
+          label="Pause when"
+          description="A paused wallpaper uses no graphics power."
         >
           <SegmentedPill
             size="sm"
@@ -413,28 +423,28 @@ export const GamingSection: React.FC = () => {
               void updateAutoPauseSettings({ mode })
             }
             options={[
-              { value: 'any_window', label: 'Any Window' },
-              { value: 'maximized_or_fullscreen', label: 'Maximized' },
-              { value: 'fullscreen_only', label: 'Fullscreen' },
+              { value: 'any_window', label: 'A window is open' },
+              { value: 'maximized_or_fullscreen', label: 'One is maximized' },
+              { value: 'fullscreen_only', label: 'Full screen' },
             ]}
           />
         </SettingRow>
 
         <SettingRow
-          label="Pause on Battery Power"
-          description="Automatically conserves laptop battery when unplugged."
+          label="Pause on battery"
+          description="Saves power while unplugged."
         >
           <CleanToggle
             checked={autoPauseBattery}
             onChange={(v) => void updateAutoPauseSettings({ battery: v })}
-            label="Pause battery"
+            label="Pause on battery"
           />
         </SettingRow>
 
         <SettingRow
           id="row-cold-pause"
-          label="Cold-Pause Decoder Release"
-          description="Unload Media Foundation decoder buffers after sustained pause."
+          label="Free up memory after"
+          description="How long to stay paused before letting go of memory."
         >
           <SegmentedPill
             size="sm"
@@ -452,10 +462,10 @@ export const GamingSection: React.FC = () => {
         </SettingRow>
       </SectionGroup>
 
-      <SectionGroup title="Zero-Injection FPS Strip">
+      <SectionGroup title="FPS bar">
         <SettingRow
           id="row-game-strip"
-          label="Enable Game FPS Strip"
+          label="FPS bar"
           description={`Source: ${
             gameStripSnapshot.etw_available ? 'ETW DXGI Present' : 'DWM Timing Fallback'
           }`}
@@ -463,25 +473,25 @@ export const GamingSection: React.FC = () => {
           <CleanToggle
             checked={gameStripConfig.enabled}
             onChange={(enabled) => void updateGameStripConfig({ enabled })}
-            label="Enable FPS strip"
+            label="FPS bar"
           />
         </SettingRow>
 
         <SettingRow
-          label="Auto-Show Over Borderless Fullscreen"
-          description="Displays the click-through top-bezel FPS bar when gaming."
+          label="Show it in games"
+          description="Appears at the top of the screen by itself. Ctrl+Alt+G toggles it."
         >
           <CleanToggle
             checked={gameStripConfig.auto_on_fullscreen}
             onChange={(auto_on_fullscreen) =>
               void updateGameStripConfig({ auto_on_fullscreen })
             }
-            label="Auto show FPS strip"
+            label="Show it in games"
           />
         </SettingRow>
 
-        <SettingRow label="Live Strip Readout">
-          <div className="tabular-nums font-mono text-[12px] text-[#F4F4F5]">
+        <SettingRow label="Right now">
+          <div className="tabular-nums text-body text-ink">
             {gameStripSnapshot.active
               ? `${Math.round(gameStripSnapshot.fps)} FPS · ${gameStripSnapshot.frame_ms.toFixed(1)} ms · CPU ${Math.round(gameStripSnapshot.cpu_pct)}% · VRAM ${Math.round(gameStripSnapshot.vram_mb)} MB`
               : 'Idle (0% CPU until triggered)'}
@@ -508,67 +518,67 @@ export const AgentsSection: React.FC = () => {
   };
 
   return (
-    <div className="animate-page-enter mx-auto max-w-[760px] pb-16">
+    <div className="animate-page-enter">
       <PageHeader
-        title="AI Agents"
-        subtitle="Surface Claude Code, Codex, Antigravity, Gemini CLI & Hermes status cleanly in Drop Island."
+        title="AI agents"
+        subtitle="See when a coding agent finishes or needs you."
         right={
           <ActionButton size="sm" onClick={copyHook}>
             <Copy className="h-3.5 w-3.5" />
-            <span>Copy Hook Command</span>
+            <span>Copy setup command</span>
           </ActionButton>
         }
       />
 
-      <SectionGroup title="Agent Listener">
+      <SectionGroup title="Listening">
         <SettingRow
           id="row-agent-hub"
-          label="Enable Localhost Agent Hub"
-          description={`Accepts POST ${agentHookUrl} events and highlights needs_input prompts.`}
+          label="Listen for agents"
+          description={`Agents on this PC report to ${agentHookUrl}.`}
         >
           <CleanToggle
             checked={agentHubConfig.enabled}
             onChange={(enabled) => void updateAgentHubConfig({ enabled })}
-            label="Enable Agent Hub"
+            label="Listen for agents"
           />
         </SettingRow>
 
         <SettingRow
-          label="Passive Local Process Detection"
-          description="Detect claude.exe, codex.exe, gemini.exe, antigravity.exe, and hermes.exe."
+          label="Spot running agents"
+          description="Looks for Claude, Codex, Gemini, Antigravity and Hermes."
         >
           <CleanToggle
             checked={agentHubConfig.watch_processes}
             onChange={(watch_processes) =>
               void updateAgentHubConfig({ watch_processes })
             }
-            label="Watch agent processes"
+            label="Spot running agents"
           />
         </SettingRow>
       </SectionGroup>
 
       <SectionGroup
-        title={`Active Sessions (${agentSessions.length})`}
+        title={`Sessions (${agentSessions.length})`}
         right={
           agentSessions.length > 0 ? (
             <ActionButton size="sm" onClick={() => void clearAgentSessions()}>
-              Clear All
+              Clear all
             </ActionButton>
           ) : undefined
         }
       >
         <SettingRow
           id="row-agent-sessions"
-          label="Connected Coding Agents"
-          description="Focus jumps straight to the agent's terminal or IDE window."
+          label="Working now"
+          description="Focus takes you to the agent’s window."
           stacked
         >
           {agentSessions.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/[0.08] py-7 text-center text-[12.5px] text-[#686870]">
-              No active agent sessions reporting right now.
+            <div className="rounded-[2px] border border-dashed border-line py-7 text-center text-body text-mute">
+              No agents are running.
             </div>
           ) : (
-            <div className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.07] bg-[#111115]">
+            <div className="divide-y divide-line rounded-[2px] border border-line bg-wash">
               {agentSessions.map((sess) => (
                 <div
                   key={sess.session_id}
@@ -579,22 +589,22 @@ export const AgentsSection: React.FC = () => {
                       <span
                         className={`h-2 w-2 rounded-full ${
                           sess.status === 'needs_input'
-                            ? 'bg-amber-400'
+                            ? 'bg-warn'
                             : sess.status === 'error'
-                              ? 'bg-red-400'
+                              ? 'bg-danger'
                               : sess.status === 'done'
-                                ? 'bg-zinc-400'
-                                : 'bg-emerald-400'
+                                ? 'bg-edge'
+                                : 'bg-ok'
                         }`}
                       />
-                      <span className="text-[13px] font-medium text-[#F4F4F5]">
+                      <span className="text-body font-medium text-ink">
                         {sess.agent}
                       </span>
-                      <span className="font-mono text-[10.5px] uppercase text-[#686870]">
-                        {sess.status}
+                      <span className="text-caption text-mute">
+                        {sess.status.replace(/_/g, ' ')}
                       </span>
                     </div>
-                    <div className="mt-0.5 truncate text-[12px] text-[#8E8E96]">
+                    <div className="mt-0.5 truncate text-body text-mute">
                       {sess.task || sess.session_id}
                     </div>
                   </div>
@@ -639,30 +649,30 @@ export const KeysSection: React.FC = () => {
   const setHotkeysEnabled = useDropStore((s) => s.setHotkeysEnabled);
 
   return (
-    <div className="animate-page-enter mx-auto max-w-[760px] pb-16">
+    <div className="animate-page-enter">
       <PageHeader
-        title="Keyboard Shortcuts"
-        subtitle="System-wide native RegisterHotKey bindings handled directly by drop_core.exe."
+        title="Shortcuts"
+        subtitle="These work anywhere in Windows."
       />
 
-      <SectionGroup title="Global Hotkeys">
+      <SectionGroup title="Keyboard">
         <SettingRow
           id="row-hotkeys-toggle"
-          label="Enable Global Hotkeys"
-          description="Conflict-safe bindings; skips gracefully if claimed by another app."
+          label="Use shortcuts"
+          description="A shortcut another app already uses is left alone."
         >
           <CleanToggle
             checked={hotkeysEnabled}
             onChange={(v) => void setHotkeysEnabled(v)}
-            label="Global hotkeys"
+            label="Use shortcuts"
           />
         </SettingRow>
       </SectionGroup>
 
-      <SectionGroup title="Registered Keymap">
+      <SectionGroup title="All shortcuts">
         {HOTKEY_MAP.map((hk) => (
           <SettingRow key={hk.combo} label={hk.action}>
-            <kbd className="rounded-lg border border-white/[0.08] bg-[#141418] px-3 py-1 font-mono text-[11.5px] text-[#F4F4F5]">
+            <kbd className="rounded-[2px] border border-line bg-paper px-3 py-1 text-caption text-ink">
               {hk.combo}
             </kbd>
           </SettingRow>
@@ -689,78 +699,159 @@ export const GeneralSection: React.FC = () => {
   const clearAllCache = useDropStore((s) => s.clearAllCache);
   const user = useDropStore((s) => s.user);
   const setAuthModalOpen = useDropStore((s) => s.setAuthModalOpen);
+  const fontFamily = useDropStore((s) => s.fontFamily);
+  const activeFontName = useDropStore((s) => s.activeFontName);
+  const sfProInstalled = useDropStore((s) => s.sfProInstalled);
+  const setFontFamily = useDropStore((s) => s.setFontFamily);
+  const openFontsFolder = useDropStore((s) => s.openFontsFolder);
+  const showToast = useDropStore((s) => s.showToast);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateNote, setUpdateNote] = useState('v1.0.1 · Up to date');
+
+  const checkForUpdates = async () => {
+    setCheckingUpdate(true);
+    try {
+      const resp = await fetch('https://api.github.com/repos/Rohan-270607/Drop/releases/latest', {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (!resp.ok) {
+        setUpdateNote('v1.0.1 · No public release tag yet');
+        showToast('Running Drop v1.0.1');
+        return;
+      }
+      const data = (await resp.json()) as { tag_name?: string; html_url?: string };
+      const latest = (data.tag_name ?? '').replace(/^v/i, '').trim();
+      if (latest && latest !== '1.0.1') {
+        setUpdateNote(`Update available: v${latest}`);
+        showToast(`New version v${latest} available on GitHub Releases`);
+      } else {
+        setUpdateNote('v1.0.1 · Latest version installed');
+        showToast('Drop is up to date (v1.0.1)');
+      }
+    } catch {
+      setUpdateNote('v1.0.1 · Offline');
+      showToast('Could not reach update server offline');
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
   const signOut = useDropStore((s) => s.signOut);
+  const { mode } = useTheme();
 
   return (
-    <div className="animate-page-enter mx-auto max-w-[760px] pb-16">
+    <div className="animate-page-enter">
       <PageHeader
         title="General"
-        subtitle="Startup lifecycle, streaming decode quality, hardware telemetry, and cloud sync."
+        subtitle="Starting up, quality and your account."
       />
 
-      <SectionGroup title="System & Quality">
+      <SectionGroup title="Basics">
+        <SettingRow
+          id="row-studio-theme"
+          label="Light or dark"
+          description="Changes this window only. Your wallpaper, widgets and island keep their colors."
+        >
+          <SegmentedPill<ThemeMode>
+            size="sm"
+            value={mode}
+            onChange={setThemeMode}
+            options={[
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+              { value: 'system', label: 'Same as Windows' },
+            ]}
+          />
+        </SettingRow>
+
         <SettingRow
           id="row-startup"
-          label="Launch Drop on Windows Startup"
-          description="Starts silent background drop_core.exe automatically (Studio remains 0 MB until opened)."
+          label="Start with Windows"
+          description="Your wallpaper comes back by itself. This window stays closed."
         >
           <CleanToggle
             checked={launchAtStartup}
             onChange={(v) => void setLaunchAtStartup(v)}
-            label="Launch on startup"
+            label="Start with Windows"
           />
         </SettingRow>
 
         <SettingRow
           id="row-video-quality"
-          label="Cloud Video Tier"
-          description="Ultra automatically selects hardware AV1 / HEVC 10-bit when supported by your GPU."
+          label="Wallpaper quality"
+          description="Ultra looks sharper on large screens if your graphics card supports it."
         >
           <SegmentedPill
             size="sm"
             value={videoQuality}
             onChange={(q) => setVideoQuality(q)}
             options={[
-              { value: 'balanced', label: 'Balanced (1080P)' },
-              { value: 'ultra', label: 'Ultra (4K / AV1)' },
+              { value: 'balanced', label: 'Balanced (1080p)' },
+              { value: 'ultra', label: 'Ultra (4K)' },
             ]}
           />
         </SettingRow>
       </SectionGroup>
 
-      <SectionGroup title="Display & GPU Diagnostics">
+      <SectionGroup
+        title="Font"
+        right={
+          <ActionButton size="sm" onClick={() => void openFontsFolder()}>
+            Open fonts folder
+          </ActionButton>
+        }
+      >
+        <SettingRow
+          id="row-typography"
+          label="Island and widget font"
+          description={`Using ${activeFontName}.${sfProInstalled ? '' : ' To use SF Pro, put its files in the fonts folder.'}`}
+        >
+          <SegmentedPill<FontFamilyOption>
+            size="sm"
+            value={fontFamily}
+            onChange={(v) => void setFontFamily(v)}
+            options={[
+              { value: 'apple_auto', label: 'Automatic' },
+              { value: 'sf_pro', label: 'SF Pro' },
+              { value: 'geist', label: 'Geist' },
+              { value: 'segoe_variable', label: 'Segoe' },
+            ]}
+          />
+        </SettingRow>
+      </SectionGroup>
+
+      <SectionGroup title="This PC">
         <SettingRow
           id="row-gpu-diagnostics"
-          label="Active LowPower Adapter"
-          description="Selected via DXGI_GPU_PREFERENCE_MINIMUM_POWER so discrete GPUs sleep at 0%."
+          label="Graphics card in use"
+          description="Drop picks the one that uses the least power."
         >
-          <span className="font-mono text-[12px] text-[#F4F4F5]">
+          <span className="text-body text-ink">
             {gpuAdapter || 'Connecting…'}
           </span>
         </SettingRow>
 
         <SettingRow
-          label="Active Decode Resolution & Memory"
-          description={`Engine state: ${engineState}`}
+          label="Playing at"
+          description={`Engine is ${engineState.replace(/_/g, ' ')}.`}
         >
-          <span className="tabular-nums font-mono text-[12px] text-[#F4F4F5]">
+          <span className="tabular-nums text-body text-ink">
             {videoWidth > 0 ? `${videoWidth}×${videoHeight}` : 'Idle'} ·{' '}
             {coreConnected ? `${privateMb.toFixed(1)} MB` : 'Offline'}
           </span>
         </SettingRow>
 
         <SettingRow
-          label="Hardware Codecs Detected"
-          description="Probed once via IMFMediaEngine::CanPlayType."
+          label="Video formats"
+          description="What your graphics card can play smoothly."
         >
           <div className="flex flex-wrap gap-1.5">
             {supportedCodecs.length === 0 ? (
-              <span className="font-mono text-[11px] text-[#686870]">Probing…</span>
+              <span className="text-caption text-mute">Probing…</span>
             ) : (
               supportedCodecs.map((codec) => (
                 <span
                   key={codec}
-                  className="rounded-full border border-white/[0.08] bg-[#16161A] px-2.5 py-0.5 font-mono text-[10.5px] text-[#F4F4F5]"
+                  className="rounded-full border border-line bg-paper px-2.5 py-0.5 text-caption text-ink"
                 >
                   {codec}
                 </span>
@@ -770,11 +861,11 @@ export const GeneralSection: React.FC = () => {
         </SettingRow>
       </SectionGroup>
 
-      <SectionGroup title="Engine, Cache & Account">
+      <SectionGroup title="Engine and account">
         <SettingRow
           id="row-core-engine"
-          label="drop_core.exe Process"
-          description="Restart the background engine or inspect rotating crash/diagnostic logs."
+          label="Engine"
+          description="Restart it if something looks stuck."
         >
           <div className="flex items-center gap-2">
             <ActionButton size="sm" onClick={() => void openLogsFolder()}>
@@ -787,8 +878,8 @@ export const GeneralSection: React.FC = () => {
         </SettingRow>
 
         <SettingRow
-          label="Local Video Cache"
-          description={`${cacheInfo.files.length} cached setup pack file(s) using ${cacheInfo.total_mb.toFixed(1)} MB.`}
+          label="Saved wallpapers"
+          description={`${cacheInfo.files.length} downloaded, using ${cacheInfo.total_mb.toFixed(1)} MB.`}
         >
           <ActionButton
             size="sm"
@@ -800,8 +891,23 @@ export const GeneralSection: React.FC = () => {
         </SettingRow>
 
         <SettingRow
+          id="row-updates"
+          label="Updates"
+          description={updateNote}
+        >
+          <ActionButton
+            size="sm"
+            disabled={checkingUpdate}
+            onClick={() => void checkForUpdates()}
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+            <span>{checkingUpdate ? 'Checking…' : 'Check for Updates'}</span>
+          </ActionButton>
+        </SettingRow>
+
+        <SettingRow
           id="row-cloud-account"
-          label="Drop Cloud Account"
+          label="Account"
           description={
             user
               ? `Signed in as ${user.email}`

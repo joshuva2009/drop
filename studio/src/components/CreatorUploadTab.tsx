@@ -134,11 +134,11 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
 
   if (!isCloudConfigured) {
     return (
-      <div className="rounded-xl border border-white/[0.08] bg-[#111115] p-6 text-[13px] text-[#8E8E96]">
-        Configure <code className="font-mono text-white">VITE_SUPABASE_URL</code> and{' '}
-        <code className="font-mono text-white">VITE_SUPABASE_ANON_KEY</code> in{' '}
-        <code className="font-mono text-white">studio/.env</code> to enable creator sign-in, friend invite codes, and R2 wallpaper uploads.
-        See <code className="font-mono text-white">supabase/README_SETUP.md</code>.
+      <div className="rounded-[2px] border border-line bg-wash p-6 text-body text-mute">
+        Configure <code className="text-ink">VITE_SUPABASE_URL</code> and{' '}
+        <code className="text-ink">VITE_SUPABASE_ANON_KEY</code> in{' '}
+        <code className="text-ink">studio/.env</code> to enable creator sign-in, friend invite codes, and R2 wallpaper uploads.
+        See <code className="text-ink">supabase/README_SETUP.md</code>.
       </div>
     );
   }
@@ -275,10 +275,10 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
 
   if (!profile) {
     return (
-      <div className="mx-auto max-w-[440px] space-y-4 rounded-2xl border border-white/[0.08] bg-[#111115] p-6">
+      <div className="mx-auto max-w-[440px] space-y-4 rounded-[2px] border border-line bg-wash p-6">
         <div>
-          <h3 className="text-[15px] font-semibold text-[#F4F4F5]">Creator Sign In</h3>
-          <p className="mt-1 text-[12px] text-[#8E8E96]">
+          <h3 className="text-title font-medium text-ink">Creator Sign In</h3>
+          <p className="mt-1 text-body text-mute">
             Sign in to upload official Drop wallpapers or redeem a friend invite code.
           </p>
         </div>
@@ -287,21 +287,21 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="you@domain.com"
-          className="w-full rounded-lg border border-white/[0.08] bg-[#16161A] px-3 py-2 text-[12.5px] text-[#F4F4F5] focus:border-white/25 focus:outline-none"
+          className="w-full rounded-[2px] border border-edge bg-paper px-3 py-2 text-body text-ink focus:border-ink"
         />
         <input
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Password"
-          className="w-full rounded-lg border border-white/[0.08] bg-[#16161A] px-3 py-2 text-[12.5px] text-[#F4F4F5] focus:border-white/25 focus:outline-none"
+          className="w-full rounded-[2px] border border-edge bg-paper px-3 py-2 text-body text-ink focus:border-ink"
         />
         <div className="flex gap-2">
           <button
             type="button"
             disabled={busy}
             onClick={() => void handleAuth('signin')}
-            className="flex-1 rounded-lg bg-white py-2 text-[12.5px] font-semibold text-[#09090B]"
+            className="flex-1 rounded-[2px] bg-ink py-2 text-body font-medium text-paper"
           >
             Sign In
           </button>
@@ -309,7 +309,7 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
             type="button"
             disabled={busy}
             onClick={() => void handleAuth('signup')}
-            className="flex-1 rounded-lg border border-white/[0.12] bg-[#1A1A1F] py-2 text-[12.5px] text-[#F4F4F5]"
+            className="flex-1 rounded-[2px] border border-line bg-wash py-2 text-body text-ink"
           >
             Create Account
           </button>
@@ -320,12 +320,12 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
 
   if (profile.role === 'user') {
     return (
-      <div className="mx-auto max-w-[460px] space-y-4 rounded-2xl border border-white/[0.08] bg-[#111115] p-6">
-        <div className="flex items-center gap-2 text-[#F4F4F5]">
+      <div className="mx-auto max-w-[460px] space-y-4 rounded-[2px] border border-line bg-wash p-6">
+        <div className="flex items-center gap-2 text-ink">
           <KeyRound className="h-4 w-4" />
-          <h3 className="text-[15px] font-semibold">Have a Friend Invite Code?</h3>
+          <h3 className="text-title font-medium">Have a Friend Invite Code?</h3>
         </div>
-        <p className="text-[12px] text-[#8E8E96]">
+        <p className="text-body text-mute">
           Uploads are invite-only to keep Drop wallpapers clean and copyright-safe. Enter your invite code to unlock Creator Upload Studio.
         </p>
         <div className="flex gap-2">
@@ -334,13 +334,13 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
             value={inviteCode}
             onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
             placeholder="DROP-XXXX-XXXX"
-            className="flex-1 rounded-lg border border-white/[0.08] bg-[#16161A] px-3 py-2 font-mono text-[12.5px] uppercase text-[#F4F4F5] focus:border-white/25 focus:outline-none"
+            className="flex-1 rounded-[2px] border border-edge bg-paper px-3 py-2 text-body text-ink focus:border-ink"
           />
           <button
             type="button"
             disabled={busy || !inviteCode.trim()}
             onClick={() => void handleRedeemInvite()}
-            className="rounded-lg bg-white px-4 py-2 text-[12.5px] font-semibold text-[#09090B] disabled:opacity-50"
+            className="rounded-[2px] bg-ink px-4 py-2 text-body font-medium text-paper disabled:opacity-50"
           >
             Unlock
           </button>
@@ -351,17 +351,17 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
 
   return (
     <div className="space-y-6">
-      <div className="space-y-4 rounded-2xl border border-white/[0.08] bg-[#111115] p-5">
+      <div className="space-y-4 rounded-[2px] border border-line bg-wash p-5">
         <div className="flex items-center justify-between">
-          <h3 className="text-[14px] font-semibold text-[#F4F4F5]">Upload Non-Copyright Wallpaper</h3>
-          <span className="font-mono text-[11px] text-[#8E8E96]">
+          <h3 className="text-body font-medium text-ink">Upload Non-Copyright Wallpaper</h3>
+          <span className="text-caption text-mute">
             @{profile.username} · {profile.role}
           </span>
         </div>
 
-        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.15] bg-[#141418] p-6 text-center transition hover:border-white/30">
-          <Upload className="h-5 w-5 text-[#8E8E96]" />
-          <span className="text-[12.5px] text-[#D4D4D8]">
+        <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-[2px] border border-dashed border-line bg-paper p-6 text-center transition hover:border-ink">
+          <Upload className="h-5 w-5 text-mute" />
+          <span className="text-body text-ink">
             {file ? `${file.name} (${formatBytesCompact(file.size)})` : 'Choose .mp4, .webm, .png, .jpg, or .webp'}
           </span>
           <input
@@ -382,19 +382,19 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title"
-            className="rounded-lg border border-white/[0.08] bg-[#16161A] px-3 py-2 text-[12.5px] text-[#F4F4F5] focus:border-white/25 focus:outline-none"
+            className="rounded-[2px] border border-edge bg-paper px-3 py-2 text-body text-ink focus:border-ink"
           />
           <input
             type="text"
             value={tags}
             onChange={(e) => setTags(e.target.value)}
             placeholder="Tags (comma-separated)"
-            className="rounded-lg border border-white/[0.08] bg-[#16161A] px-3 py-2 text-[12.5px] text-[#F4F4F5] focus:border-white/25 focus:outline-none"
+            className="rounded-[2px] border border-edge bg-paper px-3 py-2 text-body text-ink focus:border-ink"
           />
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value as WallpaperCategory)}
-            className="rounded-lg border border-white/[0.08] bg-[#16161A] px-3 py-2 text-[12.5px] text-[#F4F4F5] focus:outline-none"
+            className="rounded-[2px] border border-edge bg-paper px-3 py-2 text-body text-ink"
           >
             {['minimal', 'anime', 'nature', 'abstract', 'cyber', 'monochrome', 'scifi'].map((c) => (
               <option key={c} value={c}>
@@ -405,7 +405,7 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
           <select
             value={license}
             onChange={(e) => setLicense(e.target.value as WallpaperLicense)}
-            className="rounded-lg border border-white/[0.08] bg-[#16161A] px-3 py-2 text-[12.5px] text-[#F4F4F5] focus:outline-none"
+            className="rounded-[2px] border border-edge bg-paper px-3 py-2 text-body text-ink"
           >
             <option value="drop_original">Drop Original Free License</option>
             <option value="cc0">CC0 Public Domain</option>
@@ -418,28 +418,28 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Short description (optional)"
-          className="w-full rounded-lg border border-white/[0.08] bg-[#16161A] px-3 py-2 text-[12.5px] text-[#F4F4F5] focus:border-white/25 focus:outline-none"
+          className="w-full rounded-[2px] border border-edge bg-paper px-3 py-2 text-body text-ink focus:border-ink"
         />
 
-        <div className="flex items-center gap-3 text-[12px] text-[#8E8E96]">
+        <div className="flex items-center gap-3 text-body text-mute">
           <span>Detected Tone:</span>
           <button
             type="button"
             onClick={() => setTone('dark')}
-            className={`rounded-full border px-2.5 py-0.5 ${tone === 'dark' ? 'border-white bg-white font-semibold text-[#09090B]' : 'border-white/10'}`}
+            className={`rounded-full border px-2.5 py-0.5 ${tone === 'dark' ? 'border-ink bg-ink font-medium text-paper' : 'border-line'}`}
           >
             Dark
           </button>
           <button
             type="button"
             onClick={() => setTone('light')}
-            className={`rounded-full border px-2.5 py-0.5 ${tone === 'light' ? 'border-white bg-white font-semibold text-[#09090B]' : 'border-white/10'}`}
+            className={`rounded-full border px-2.5 py-0.5 ${tone === 'light' ? 'border-ink bg-ink font-medium text-paper' : 'border-line'}`}
           >
             Light
           </button>
         </div>
 
-        <label className="flex items-start gap-2.5 text-[12px] text-[#D4D4D8]">
+        <label className="flex items-start gap-2.5 text-body text-ink">
           <input
             type="checkbox"
             checked={rightsConfirmed}
@@ -452,14 +452,14 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
         </label>
 
         {uploadStage && (
-          <div className="font-mono text-[11.5px] text-emerald-300">{uploadStage}</div>
+          <div className="text-caption text-ok">{uploadStage}</div>
         )}
 
         <button
           type="button"
           disabled={busy || !file || !title.trim() || !rightsConfirmed}
           onClick={() => void handleUpload()}
-          className="rounded-lg bg-white px-4 py-2 text-[12.5px] font-semibold text-[#09090B] disabled:opacity-50"
+          className="rounded-[2px] bg-ink px-4 py-2 text-body font-medium text-paper disabled:opacity-50"
         >
           {busy ? 'Uploading…' : 'Upload to Explore'}
         </button>
@@ -467,24 +467,24 @@ export const CreatorUploadTab: React.FC<Props> = ({ profile, onProfileChanged })
 
       {myUploads.length > 0 && (
         <div className="space-y-2">
-          <h4 className="text-[12px] font-medium uppercase tracking-[0.08em] text-[#686870]">
+          <h4 className="text-body font-medium text-mute">
             My Uploads ({myUploads.length})
           </h4>
           {myUploads.map((wp) => (
             <div
               key={wp.id}
-              className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#111115] px-4 py-2.5"
+              className="flex items-center justify-between rounded-[2px] border border-line bg-wash px-4 py-2.5"
             >
               <div>
-                <div className="text-[13px] font-medium text-[#F4F4F5]">{wp.title}</div>
-                <div className="font-mono text-[10.5px] text-[#8E8E96]">
+                <div className="text-body font-medium text-ink">{wp.title}</div>
+                <div className="text-caption text-mute">
                   {wp.status.toUpperCase()} · {wp.downloads} downloads · {wp.category}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => void handleDelete(wp)}
-                className="rounded-md p-1.5 text-[#686870] hover:bg-red-500/10 hover:text-red-300"
+                className="rounded-[2px] p-1.5 text-mute hover:bg-danger/[0.07] hover:text-danger"
                 aria-label="Delete upload"
               >
                 <Trash2 className="h-4 w-4" />

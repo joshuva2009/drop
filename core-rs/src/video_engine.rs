@@ -1574,6 +1574,13 @@ impl VideoEngine {
     }
 
     pub fn trim_working_set(&self) {
+        let any_playing_video = self
+            .slots
+            .values()
+            .any(|s| s.media_kind == MediaKind::Video && !s.paused && !s.cold_paused && !s.source_path.is_empty());
+        if !any_playing_video {
+            self.trim_d3d();
+        }
         self.release_working_set();
     }
 

@@ -5,36 +5,48 @@ import { geocodeCityIpc, pickFolderPath, pickIcsFilePath } from '../lib/widgetsA
 import { useDropStore } from '../store/useDropStore';
 import type {
   GeocodeCityResult,
+  IslandScrubberStyle,
   WidgetCatalogItem,
   WidgetInstanceInfo,
-  WidgetV2Material,
 } from '../types/drop';
+import {
+  CLOCK_STYLES,
+  FEATURED_WIDGET_FINISHES,
+  VISUALIZER_STYLES,
+  WIDGET_FINISHES,
+  widgetLook,
+} from '../lib/widgetLooks';
+import { ClockFace } from './ClockFace';
+import { FinishSample } from './FinishSample';
+import { MusicBar } from './MusicBar';
+import { AccentPicker, PictureOption } from './Pickers';
+import { VisualizerFace } from './WidgetFace';
 import {
   ActionButton,
   CleanSlider,
   CleanToggle,
-  SectionGroup,
+  Disclosure,
   SegmentedPill,
   SettingRow,
 } from './SettingRow';
 
-const ACCENT_PRESETS = [
-  { label: 'Auto (Wallpaper)', value: 'auto' },
-  { label: 'White', value: '#FFFFFF' },
-  { label: 'Blue', value: '#0A84FF' },
-  { label: 'Emerald', value: '#30D158' },
-  { label: 'Amber', value: '#FF9F0A' },
-  { label: 'Rose', value: '#FF375F' },
+const SIZE_LABELS: Record<string, string> = {
+  small: 'Small',
+  medium: 'Medium',
+  large: 'Large',
+  wide: 'Wide',
+  hero: 'Hero',
+};
+
+const MUSIC_BARS: { id: IslandScrubberStyle; label: string }[] = [
+  { id: 'bar', label: 'Line' },
+  { id: 'wave', label: 'Wave' },
+  { id: 'waveform', label: 'Bars' },
+  { id: 'dots', label: 'Dots' },
 ];
 
-const MATERIAL_OPTIONS: { value: WidgetV2Material; label: string }[] = [
-  { value: 'inherit', label: 'Inherit' },
-  { value: 'liquid_glass', label: 'Liquid' },
-  { value: 'clear_glass', label: 'Clear' },
-  { value: 'textured_glass', label: 'Textured' },
-  { value: 'obsidian', label: 'Obsidian' },
-  { value: 'frameless', label: 'Frameless' },
-];
+/** The wallpaper stands in here, since clocks and visualizers sit straight on it. */
+const PICTURE_GROUND = 'linear-gradient(140deg, #4b5a6e, #7f7568 60%, #55655a)';
 
 export const WidgetInspector: React.FC<{
   instance: WidgetInstanceInfo;
@@ -99,6 +111,16 @@ export const WidgetInspector: React.FC<{
     void updateWidgetV2(instance.instance_id, { x: nx, y: ny });
   };
 
+  const now = new Date();
+  const plain = widgetLook('frameless', 'auto');
+  const [allFinishes, setAllFinishes] = useState(
+    () =>
+      instance.material !== 'inherit' && !FEATURED_WIDGET_FINISHES.includes(instance.material),
+  );
+  const finishes = allFinishes
+    ? WIDGET_FINISHES
+    : WIDGET_FINISHES.filter((f) => FEATURED_WIDGET_FINISHES.includes(f.id));
+
   const patchSettings = (nextPatch: Record<string, unknown>) => {
     void updateWidgetV2(instance.instance_id, { settings: nextPatch });
   };
@@ -117,237 +139,17 @@ export const WidgetInspector: React.FC<{
   };
 
   return (
-    <SectionGroup
-      title={`Inspector · ${catalogItem?.name ?? instance.kind}`}
-      right={
-        <ActionButton
-          variant="danger"
-          size="sm"
-          onClick={() => void removeWidgetV2(instance.instance_id)}
-        >
-          <Trash2 className="h-3.5 w-3.5" /> Remove
-        </ActionButton>
-      }
-    >
-      <SettingRow
-        label="Size & Scale"
-        description={`Supported footprints for ${catalogItem?.name ?? instance.kind}. Scroll mouse wheel over unlocked widget to resize smoothly.`}
-      >
-        {supportedSizes.length > 0 && instance.size !== 'custom' && (
-          <SegmentedPill
-            size="sm"
-            value={instance.size}
-            options={supportedSizes.map((sz) => ({
-              value: sz,
-              label: sz.charAt(0).toUpperCase() + sz.slice(1),
-            }))}
-            onChange={(sz) => void updateWidgetV2(instance.instance_id, { size: sz })}
-          />
-        )}
-        <CleanSlider
-          ariaLabel="Widget scale"
-          min={0.5}
-          max={2.0}
-          step={0.05}
-          value={instance.scale}
-          formatValue={(v) => `${v.toFixed(2)}x`}
-          widthClass="w-32"
-          onChange={(sc) => void updateWidgetV2(instance.instance_id, { scale: sc })}
-        />
-        <ActionButton
-          size="sm"
-          variant="ghost"
-          onClick={() => void updateWidgetV2(instance.instance_id, { scale: 1.0, opacity: 1.0 })}
-        >
-          Reset
-        </ActionButton>
-      </SettingRow>
-
-      <SettingRow
-        label="Position & Quick Align"
-        description="Drag anywhere on the widget on your desktop, slide X/Y here, or snap to a screen corner (safe margins avoid taskbar & Island)."
-        stacked
-      >
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
-              <span className="w-3 font-mono text-[11px] text-[#8E8E96]">X</span>
-              <CleanSlider
-                ariaLabel="Widget horizontal position X"
-                min={0}
-                max={Math.max(100, monW - Math.max(80, instance.width || 240))}
-                step={4}
-                value={instance.x}
-                formatValue={(v) => `${Math.round(v)}px`}
-                widthClass="w-36"
-                onChange={(nx) => void updateWidgetV2(instance.instance_id, { x: Math.round(nx) })}
-              />
-              <input
-                type="number"
-                value={draftX}
-                onChange={(e) => setDraftX(e.target.value)}
-                onBlur={() => {
-                  const n = Number(draftX);
-                  if (Number.isFinite(n)) void updateWidgetV2(instance.instance_id, { x: Math.round(n) });
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const n = Number(draftX);
-                    if (Number.isFinite(n)) void updateWidgetV2(instance.instance_id, { x: Math.round(n) });
-                  }
-                }}
-                className="w-16 rounded-lg border border-white/10 bg-[#141418] px-2 py-1 font-mono text-[11.5px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-3 font-mono text-[11px] text-[#8E8E96]">Y</span>
-              <CleanSlider
-                ariaLabel="Widget vertical position Y"
-                min={0}
-                max={Math.max(100, monH - Math.max(60, instance.height || 140))}
-                step={4}
-                value={instance.y}
-                formatValue={(v) => `${Math.round(v)}px`}
-                widthClass="w-36"
-                onChange={(ny) => void updateWidgetV2(instance.instance_id, { y: Math.round(ny) })}
-              />
-              <input
-                type="number"
-                value={draftY}
-                onChange={(e) => setDraftY(e.target.value)}
-                onBlur={() => {
-                  const n = Number(draftY);
-                  if (Number.isFinite(n)) void updateWidgetV2(instance.instance_id, { y: Math.round(n) });
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    const n = Number(draftY);
-                    if (Number.isFinite(n)) void updateWidgetV2(instance.instance_id, { y: Math.round(n) });
-                  }
-                }}
-                className="w-16 rounded-lg border border-white/10 bg-[#141418] px-2 py-1 font-mono text-[11.5px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
-              />
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {(
-              [
-                ['tl', 'Top Left'],
-                ['tc', 'Top Center'],
-                ['tr', 'Top Right'],
-                ['c', 'Center'],
-                ['bl', 'Bottom Left'],
-                ['br', 'Bottom Right'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => alignWidget(id)}
-                className="rounded-full border border-white/10 bg-[#16161A] px-2.5 py-1 text-[11px] font-medium text-[#D4D4D8] transition hover:border-white/30 hover:text-white"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </SettingRow>
-
-      <SettingRow
-        label="Material & Opacity"
-        description="Inherit follows your Dynamic Island surface, or override per widget."
-        stacked
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <SegmentedPill
-            size="sm"
-            value={instance.material}
-            options={MATERIAL_OPTIONS}
-            onChange={(mat) => void updateWidgetV2(instance.instance_id, { material: mat })}
-          />
-          <CleanSlider
-            ariaLabel="Card opacity"
-            min={0.25}
-            max={1.0}
-            step={0.05}
-            value={instance.opacity}
-            formatValue={(v) => `${Math.round(v * 100)}%`}
-            widthClass="w-32"
-            onChange={(op) => void updateWidgetV2(instance.instance_id, { opacity: op })}
-          />
-        </div>
-      </SettingRow>
-
-      <SettingRow label="Accent Tint & Placement">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {ACCENT_PRESETS.map((ap) => {
-            const active = instance.accent.toLowerCase() === ap.value.toLowerCase();
-            return (
-              <button
-                key={ap.value}
-                type="button"
-                title={ap.label}
-                onClick={() => void updateWidgetV2(instance.instance_id, { accent: ap.value })}
-                className={`flex h-6 items-center gap-1 rounded-full border px-2 text-[10.5px] font-medium transition ${
-                  active
-                    ? 'border-white bg-white text-[#09090B]'
-                    : 'border-white/10 bg-[#16161A] text-[#A1A1AA] hover:text-white'
-                }`}
-              >
-                {ap.value !== 'auto' && (
-                  <span
-                    className="h-2.5 w-2.5 rounded-full border border-black/20"
-                    style={{ backgroundColor: ap.value }}
-                  />
-                )}
-                <span>{ap.value === 'auto' ? 'Auto' : ap.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </SettingRow>
-
-      <SettingRow label="Monitor, Visibility & Lock">
-        <select
-          value={instance.monitor_id}
-          onChange={(e) => void updateWidgetV2(instance.instance_id, { monitor_id: e.target.value })}
-          className="rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1 text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
-        >
-          <option value="primary">Primary Monitor</option>
-          {monitors.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.device_name} ({m.width}×{m.height})
-            </option>
-          ))}
-        </select>
-        <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
-          <span>Lock</span>
-          <CleanToggle
-            checked={instance.locked}
-            label="Lock this widget"
-            onChange={(v) => void updateWidgetV2(instance.instance_id, { locked: v })}
-          />
-        </div>
-        <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
-          <span>Visible</span>
-          <CleanToggle
-            checked={instance.visible}
-            label="Show this widget"
-            onChange={(v) => void updateWidgetV2(instance.instance_id, { visible: v })}
-          />
-        </div>
-      </SettingRow>
-
-      {/* Tailored Controls per Widget Kind */}
+    <div>
+      <div className="mb-10 divide-y divide-line">
       {instance.kind === 'clock-depth' && (
         <>
-          <SettingRow label="Depth Typography Style">
+          <SettingRow label="Text style">
             <SegmentedPill
               size="sm"
               value={String(settings.style ?? 'ios_clean')}
               options={[
                 { value: 'ios_clean', label: 'iOS Clean' },
-                { value: 'mond', label: 'Mond Editorial' },
+                { value: 'mond', label: 'Editorial' },
                 { value: 'pill', label: 'Pill' },
               ]}
               onChange={(v) => patchSettings({ style: v })}
@@ -364,17 +166,17 @@ export const WidgetInspector: React.FC<{
             />
           </SettingRow>
           <SettingRow
-            label="Clock Format & Depth Cutout PNG"
-            description="Optional transparent PNG foreground cutout renders above the clock numerals."
+            label="Clock and cutout"
+            description="A see-through PNG can sit in front of the numbers."
           >
-            <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+            <div className="flex items-center gap-2 text-body text-mute">
               <span>24h</span>
               <CleanToggle
                 checked={Boolean(settings.use_24h)}
                 onChange={(v) => patchSettings({ use_24h: v })}
               />
             </div>
-            <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+            <div className="flex items-center gap-2 text-body text-mute">
               <span>Seconds</span>
               <CleanToggle
                 checked={Boolean(settings.show_seconds)}
@@ -400,22 +202,22 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'clock-flip' && (
-        <SettingRow label="Flip Clock Options">
-          <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+        <SettingRow label="Flip clock">
+          <div className="flex items-center gap-2 text-body text-mute">
             <span>24-Hour</span>
             <CleanToggle
               checked={Boolean(settings.use_24h)}
               onChange={(v) => patchSettings({ use_24h: v })}
             />
           </div>
-          <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+          <div className="flex items-center gap-2 text-body text-mute">
             <span>Seconds Tile</span>
             <CleanToggle
               checked={Boolean(settings.show_seconds)}
               onChange={(v) => patchSettings({ show_seconds: v })}
             />
           </div>
-          <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+          <div className="flex items-center gap-2 text-body text-mute">
             <span>AM/PM Badge</span>
             <CleanToggle
               checked={settings.show_ampm_badge !== false}
@@ -426,7 +228,7 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'clock-analog' && (
-        <SettingRow label="Dial Face & Hands">
+        <SettingRow label="Dial">
           <SegmentedPill
             size="sm"
             value={String(settings.face ?? 'apple_dark')}
@@ -437,14 +239,14 @@ export const WidgetInspector: React.FC<{
             ]}
             onChange={(v) => patchSettings({ face: v })}
           />
-          <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+          <div className="flex items-center gap-2 text-body text-mute">
             <span>Numbers</span>
             <CleanToggle
               checked={settings.show_numbers !== false}
               onChange={(v) => patchSettings({ show_numbers: v })}
             />
           </div>
-          <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+          <div className="flex items-center gap-2 text-body text-mute">
             <span>Seconds</span>
             <CleanToggle
               checked={settings.show_seconds !== false}
@@ -455,15 +257,15 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'clock-world' && (
-        <SettingRow label="World Clock Preferences">
-          <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+        <SettingRow label="Clock">
+          <div className="flex items-center gap-2 text-body text-mute">
             <span>24h</span>
             <CleanToggle
               checked={settings.use_24h !== false}
               onChange={(v) => patchSettings({ use_24h: v })}
             />
           </div>
-          <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+          <div className="flex items-center gap-2 text-body text-mute">
             <span>Mini Dials</span>
             <CleanToggle
               checked={settings.show_mini_dial !== false}
@@ -474,8 +276,8 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'calendar-month' && (
-        <SettingRow label="Calendar Week Start">
-          <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+        <SettingRow label="Week starts on">
+          <div className="flex items-center gap-2 text-body text-mute">
             <span>Monday Start</span>
             <CleanToggle
               checked={settings.week_starts_monday !== false}
@@ -486,13 +288,13 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'progress-time' && (
-        <SettingRow label="Time Progress Display">
+        <SettingRow label="Show">
           <SegmentedPill
             size="sm"
             value={String(settings.mode ?? 'bars')}
             options={[
               { value: 'bars', label: 'Bars' },
-              { value: 'dots_365', label: '365 Dots Matrix' },
+              { value: 'dots_365', label: 'Dots for each day' },
             ]}
             onChange={(v) => patchSettings({ mode: v })}
           />
@@ -501,21 +303,21 @@ export const WidgetInspector: React.FC<{
             placeholder="Year Label (e.g. 2026)"
             defaultValue={String(settings.year_label ?? '')}
             onBlur={(e) => patchSettings({ year_label: e.target.value.trim() || null })}
-            className="w-36 rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1 text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+            className="w-36 rounded-full border border-edge bg-paper px-2.5 h-10 text-body text-ink focus:border-ink"
           />
         </SettingRow>
       )}
 
       {instance.kind === 'pomodoro-focus' && (
         <SettingRow
-          label="Focus Session Synced with Dynamic Island"
-          description="Starting or pausing here stays synced live with the Dynamic Island timer pill."
+          label="Focus timer"
+          description="The same timer shows in the island."
         >
           <input
             type="text"
             defaultValue={String(settings.label ?? 'Deep Work')}
             onBlur={(e) => patchSettings({ label: e.target.value.trim() || 'Deep Work' })}
-            className="w-36 rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1 text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+            className="w-36 rounded-full border border-edge bg-paper px-2.5 h-10 text-body text-ink focus:border-ink"
           />
           <ActionButton
             size="sm"
@@ -533,27 +335,27 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'countdown-event' && (
-        <SettingRow label="Target Event & Date">
+        <SettingRow label="Counting down to">
           <input
             type="text"
             placeholder="Event title"
             defaultValue={String(settings.title ?? 'Launch Day')}
             onBlur={(e) => patchSettings({ title: e.target.value.trim() || 'Launch Day' })}
-            className="w-40 rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1 text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+            className="w-40 rounded-full border border-edge bg-paper px-2.5 h-10 text-body text-ink focus:border-ink"
           />
           <input
             type="date"
             defaultValue={String(settings.target_iso ?? '2027-01-01').slice(0, 10)}
             onChange={(e) => patchSettings({ target_iso: `${e.target.value}T00:00:00` })}
-            className="rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1 text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+            className="rounded-full border border-edge bg-paper px-2.5 h-10 text-body text-ink focus:border-ink"
           />
         </SettingRow>
       )}
 
       {instance.kind === 'tasks-checklist' && (
         <SettingRow
-          label="Desktop Tasks Checklist"
-          description="Persists cleanly in %LOCALAPPDATA%\\Drop\\widgets\\tasks.json."
+          label="Tasks"
+          description="Saved on this PC."
           stacked
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -568,7 +370,7 @@ export const WidgetInspector: React.FC<{
                 }
               }}
               placeholder="Add task..."
-              className="flex-1 rounded-lg border border-white/10 bg-[#141418] px-3 py-1.5 text-[12.5px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+              className="flex-1 rounded-full border border-edge bg-paper px-3 h-10 text-body text-ink focus:border-ink"
             />
             <ActionButton
               size="sm"
@@ -589,28 +391,28 @@ export const WidgetInspector: React.FC<{
             {widgetTasks.map((t) => (
               <div
                 key={t.id}
-                className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#141418] px-3 py-1.5"
+                className="flex items-center justify-between rounded-[2px] border border-line bg-paper px-3 py-1.5"
               >
                 <button
                   type="button"
                   onClick={() => void taskActionV2('toggle', { id: t.id })}
-                  className="flex items-center gap-2 text-left text-[12px]"
+                  className="flex items-center gap-2 text-left text-body"
                 >
                   <span
                     className={`flex h-4 w-4 items-center justify-center rounded-full border ${
-                      t.done ? 'border-emerald-400 bg-emerald-400 text-black' : 'border-white/30'
+                      t.done ? 'border-ok bg-ok text-black' : 'border-ink'
                     }`}
                   >
                     {t.done && <Check className="h-2.5 w-2.5" />}
                   </span>
-                  <span className={t.done ? 'text-[#686870] line-through' : 'text-[#F4F4F5]'}>
+                  <span className={t.done ? 'text-mute line-through' : 'text-ink'}>
                     {t.text}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => void taskActionV2('delete', { id: t.id })}
-                  className="text-[#686870] hover:text-red-400"
+                  className="text-mute hover:text-danger"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -621,7 +423,7 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'notes-scratchpad' && (
-        <SettingRow label="Scratchpad Note Content" stacked>
+        <SettingRow label="Note" stacked>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
@@ -629,7 +431,7 @@ export const WidgetInspector: React.FC<{
               onChange={(e) => setNoteTitle(e.target.value)}
               onBlur={() => void noteActionV2({ title: noteTitle })}
               placeholder="Note Title"
-              className="w-44 rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1 text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+              className="w-44 rounded-full border border-edge bg-paper px-2.5 h-10 text-body text-ink focus:border-ink"
             />
             <SegmentedPill
               size="sm"
@@ -655,13 +457,13 @@ export const WidgetInspector: React.FC<{
               void noteActionV2({ title: noteTitle, content: noteBody });
             }}
             placeholder="# Markdown headings & - bullets supported"
-            className="w-full rounded-lg border border-white/10 bg-[#141418] px-3 py-2 font-mono text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+            className="w-full rounded-[2px] border border-edge bg-paper px-3 py-2 text-body text-ink focus:border-ink"
           />
         </SettingRow>
       )}
 
       {instance.kind === 'habits-grid' && (
-        <SettingRow label="Habit Check-Ins" stacked>
+        <SettingRow label="Habits" stacked>
           <div className="flex flex-wrap items-center gap-2">
             <ActionButton size="sm" variant="primary" onClick={() => void habitActionV2('workout')}>
               Toggle Workout Today
@@ -674,7 +476,7 @@ export const WidgetInspector: React.FC<{
               value={newHabitName}
               onChange={(e) => setNewHabitName(e.target.value)}
               placeholder="Add habit name..."
-              className="w-36 rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1 text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+              className="w-36 rounded-full border border-edge bg-paper px-2.5 h-10 text-body text-ink focus:border-ink"
             />
             <ActionButton
               size="sm"
@@ -695,14 +497,14 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'calendar-upnext' && (
-        <SettingRow label="ICS Calendar Feed" stacked>
+        <SettingRow label="Calendar link" stacked>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
               defaultValue={String(settings.ics_url ?? '')}
               onBlur={(e) => patchSettings({ ics_url: e.target.value.trim() })}
               placeholder="https://.../calendar.ics"
-              className="flex-1 rounded-lg border border-white/10 bg-[#141418] px-3 py-1.5 text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+              className="flex-1 rounded-full border border-edge bg-paper px-3 h-10 text-body text-ink focus:border-ink"
             />
             <ActionButton
               size="sm"
@@ -718,7 +520,7 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'quotes-daily' && (
-        <SettingRow label="Daily Mantra Alignment & Cycle">
+        <SettingRow label="Quote">
           <SegmentedPill
             size="sm"
             value={String(settings.align ?? 'left')}
@@ -735,18 +537,45 @@ export const WidgetInspector: React.FC<{
         </SettingRow>
       )}
 
+      {instance.kind === 'media-vinyl' && settings.show_scrubber !== false && (
+        <SettingRow label="Music bar" stacked>
+          <div className="grid grid-cols-4 gap-3">
+            {MUSIC_BARS.map(({ id, label }) => {
+              const active = String(settings.bar_style ?? 'bar') === id;
+              return (
+                <PictureOption
+                  key={id}
+                  label={label}
+                  active={active}
+                  onClick={() => patchSettings({ bar_style: id })}
+                >
+                  <MusicBar
+                    style={id}
+                    width={80}
+                    progress={0.6}
+                    moving={active}
+                    fill="var(--color-ink)"
+                    empty="color-mix(in srgb, var(--color-ink) 20%, transparent)"
+                  />
+                </PictureOption>
+              );
+            })}
+          </div>
+        </SettingRow>
+      )}
+
       {instance.kind === 'media-vinyl' && (
-        <SettingRow label="Now Playing Artwork Style">
+        <SettingRow label="Artwork">
           <SegmentedPill
             size="sm"
             value={String(settings.art_style ?? 'vinyl')}
             options={[
-              { value: 'vinyl', label: 'Spinning Vinyl' },
-              { value: 'cover', label: 'Album Cover' },
+              { value: 'vinyl', label: 'Record' },
+              { value: 'cover', label: 'Cover' },
             ]}
             onChange={(v) => patchSettings({ art_style: v })}
           />
-          <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+          <div className="flex items-center gap-2 text-body text-mute">
             <span>Scrubber</span>
             <CleanToggle
               checked={settings.show_scrubber !== false}
@@ -757,7 +586,7 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'photo-frame' && (
-        <SettingRow label="Photo Source & Style">
+        <SettingRow label="Photo">
           <ActionButton
             size="sm"
             onClick={async () => {
@@ -776,7 +605,7 @@ export const WidgetInspector: React.FC<{
           >
             Pick Folder
           </ActionButton>
-          <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+          <div className="flex items-center gap-2 text-body text-mute">
             <span>B&W Film</span>
             <CleanToggle
               checked={Boolean(settings.monochrome)}
@@ -788,13 +617,13 @@ export const WidgetInspector: React.FC<{
             placeholder="Caption..."
             defaultValue={String(settings.caption ?? '')}
             onBlur={(e) => patchSettings({ caption: e.target.value.trim() || null })}
-            className="w-36 rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1 text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+            className="w-36 rounded-full border border-edge bg-paper px-2.5 h-10 text-body text-ink focus:border-ink"
           />
         </SettingRow>
       )}
 
       {(instance.kind === 'weather-current' || instance.kind === 'weather-forecast') && (
-        <SettingRow label="Weather Location & Units" stacked>
+        <SettingRow label="Place and units" stacked>
           <div className="flex flex-wrap items-center gap-2">
             <input
               type="text"
@@ -802,7 +631,7 @@ export const WidgetInspector: React.FC<{
               onChange={(e) => setCityQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && void handleGeocodeSearch()}
               placeholder={`Current: ${String(settings.city ?? 'Chennai')} — search city...`}
-              className="flex-1 rounded-lg border border-white/10 bg-[#141418] px-3 py-1.5 text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+              className="flex-1 rounded-full border border-edge bg-paper px-3 h-10 text-body text-ink focus:border-ink"
             />
             <ActionButton size="sm" onClick={() => void handleGeocodeSearch()} disabled={searchingCity}>
               <MapPin className="h-3.5 w-3.5" /> {searchingCity ? 'Searching...' : 'Find City'}
@@ -840,7 +669,7 @@ export const WidgetInspector: React.FC<{
                     setCityQuery('');
                     showToast(`Weather location set to ${c.name}, ${c.country}`);
                   }}
-                  className="rounded-full border border-white/10 bg-[#16161A] px-2.5 py-1 text-[11px] text-[#E4E4E7] hover:border-white/30 hover:bg-white/10"
+                  className="rounded-full border border-line bg-paper px-2.5 py-1 text-caption text-ink hover:border-ink hover:bg-ink/[0.07]"
                 >
                   {c.name}
                   {c.admin1 ? `, ${c.admin1}` : ''} · {c.country}
@@ -853,19 +682,15 @@ export const WidgetInspector: React.FC<{
 
       {instance.kind === 'clock-aesthetic' && (
         <>
-          <SettingRow label="Aesthetic Style Preset" stacked>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                ['mond_stencil', 'Mond Stencil'],
-                ['milk_editorial', 'Milk Editorial'],
-                ['anime_glow', 'Anime Glow'],
-                ['nothing_dots', 'Nothing Dots'],
-                ['vogue_serif', 'Vogue Serif'],
-                ['tokyo_vertical', 'Tokyo Vertical'],
-              ].map(([id, label]) => (
-                <button
+          <SettingRow label="Style" stacked>
+            <div className="grid grid-cols-3 gap-x-3 gap-y-5">
+              {CLOCK_STYLES.map(({ id, label }) => (
+                <PictureOption
                   key={id}
-                  type="button"
+                  label={label}
+                  active={(settings.preset ?? 'mond_stencil') === id}
+                  background={PICTURE_GROUND}
+                  height={84}
                   onClick={() =>
                     patchSettings({
                       preset: id,
@@ -873,18 +698,15 @@ export const WidgetInspector: React.FC<{
                       show_greeting: id === 'milk_editorial',
                     })
                   }
-                  className={`rounded-full border px-3 py-1 text-[11.5px] transition ${
-                    (settings.preset ?? 'mond_stencil') === id
-                      ? 'border-white bg-white font-semibold text-[#09090B]'
-                      : 'border-white/10 bg-[#16161A] text-[#A1A1AA] hover:text-white'
-                  }`}
                 >
-                  {label}
-                </button>
+                  <svg viewBox="0 0 480 210" className="h-full w-full px-1">
+                    <ClockFace preset={id} look={plain} now={now} />
+                  </svg>
+                </PictureOption>
               ))}
             </div>
           </SettingRow>
-          <SettingRow label="Ink Mode">
+          <SettingRow label="Text color">
             <SegmentedPill
               size="sm"
               value={String(settings.ink ?? 'light')}
@@ -896,7 +718,7 @@ export const WidgetInspector: React.FC<{
               onChange={(v) => patchSettings({ ink: v })}
             />
           </SettingRow>
-          <SettingRow label="Text Scale & Clock Options">
+          <SettingRow label="Text size and clock">
             <CleanSlider
               ariaLabel="Aesthetic clock text scale"
               min={0.7}
@@ -907,7 +729,7 @@ export const WidgetInspector: React.FC<{
               widthClass="w-32"
               onChange={(sc) => patchSettings({ scale: sc })}
             />
-            <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+            <div className="flex items-center gap-2 text-body text-mute">
               <span>24h</span>
               <CleanToggle
                 checked={Boolean(settings.use_24h ?? false)}
@@ -915,7 +737,7 @@ export const WidgetInspector: React.FC<{
                 label="Use 24-hour time"
               />
             </div>
-            <div className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+            <div className="flex items-center gap-2 text-body text-mute">
               <span>Greeting</span>
               <CleanToggle
                 checked={Boolean(settings.show_greeting ?? true)}
@@ -924,7 +746,7 @@ export const WidgetInspector: React.FC<{
               />
             </div>
           </SettingRow>
-          <SettingRow label="Soft Glow">
+          <SettingRow label="Glow">
             <CleanToggle
               checked={Boolean(settings.glow ?? settings.preset === 'anime_glow')}
               onChange={(glow) => patchSettings({ glow })}
@@ -946,10 +768,10 @@ export const WidgetInspector: React.FC<{
                       key={hex}
                       type="button"
                       onClick={() => patchSettings({ glow_color: hex })}
-                      className={`flex h-6 items-center gap-1 rounded-full border px-2 text-[10.5px] font-medium transition ${
+                      className={`flex h-6 items-center gap-1 rounded-full border px-2 text-caption font-medium transition ${
                         active
-                          ? 'border-white bg-white text-[#09090B]'
-                          : 'border-white/10 bg-[#16161A] text-[#A1A1AA] hover:text-white'
+                          ? 'border-ink bg-ink text-paper'
+                          : 'border-line bg-paper text-mute hover:text-ink'
                       }`}
                     >
                       <span
@@ -968,19 +790,43 @@ export const WidgetInspector: React.FC<{
 
       {instance.kind === 'visualizer-edge' && (
         <>
-          <SettingRow label="Edge Anchor">
+          <SettingRow label="Style" stacked>
+            <div className="grid grid-cols-4 gap-3">
+              {VISUALIZER_STYLES.map(({ id, label }) => {
+                const active = String(settings.shape ?? 'bars') === id;
+                return (
+                  <PictureOption
+                    key={id}
+                    label={label}
+                    active={active}
+                    background={PICTURE_GROUND}
+                    onClick={() => patchSettings({ shape: id })}
+                  >
+                    <svg viewBox="0 0 524 136" className="w-full px-2">
+                      <VisualizerFace
+                        settings={{ shape: id, anchor: settings.anchor }}
+                        look={plain}
+                        moving={active}
+                      />
+                    </svg>
+                  </PictureOption>
+                );
+              })}
+            </div>
+          </SettingRow>
+          <SettingRow label="Attach to">
             <SegmentedPill
               size="sm"
               value={String(settings.anchor ?? 'top_hanging')}
               options={[
-                { value: 'top_hanging', label: 'Top Hanging' },
-                { value: 'bottom_rising', label: 'Bottom Rising' },
-                { value: 'center_mirror', label: 'Mirror' },
+                { value: 'top_hanging', label: 'Top' },
+                { value: 'bottom_rising', label: 'Bottom' },
+                { value: 'center_mirror', label: 'Middle' },
               ]}
               onChange={(v) => patchSettings({ anchor: v })}
             />
           </SettingRow>
-          <SettingRow label="Bar Ink">
+          <SettingRow label="Bar color">
             <SegmentedPill
               size="sm"
               value={String(settings.ink ?? 'light')}
@@ -992,7 +838,7 @@ export const WidgetInspector: React.FC<{
               onChange={(v) => patchSettings({ ink: v })}
             />
           </SettingRow>
-          <SettingRow label="Hide When Silent">
+          <SettingRow label="Hide when silent">
             <CleanToggle
               checked={Boolean(settings.hide_when_silent ?? true)}
               onChange={(hide_when_silent) => patchSettings({ hide_when_silent })}
@@ -1004,7 +850,7 @@ export const WidgetInspector: React.FC<{
 
       {instance.kind === 'media-badge' && (
         <>
-          <SettingRow label="Badge Ink">
+          <SettingRow label="Color">
             <SegmentedPill
               size="sm"
               value={String(settings.ink ?? 'light')}
@@ -1015,7 +861,7 @@ export const WidgetInspector: React.FC<{
               onChange={(v) => patchSettings({ ink: v })}
             />
           </SettingRow>
-          <SettingRow label="Show Controls On Hover">
+          <SettingRow label="Controls on hover">
             <CleanToggle
               checked={Boolean(settings.show_controls_on_hover ?? true)}
               onChange={(show_controls_on_hover) => patchSettings({ show_controls_on_hover })}
@@ -1026,13 +872,13 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'system-telemetry' && (
-        <SettingRow label="Telemetry Style">
+        <SettingRow label="Style">
           <SegmentedPill
             size="sm"
             value={String(settings.style ?? 'rings')}
             options={[
-              { value: 'rings', label: 'Radial Rings' },
-              { value: 'bars', label: 'Segmented Bars' },
+              { value: 'rings', label: 'Rings' },
+              { value: 'bars', label: 'Bars' },
             ]}
             onChange={(v) => patchSettings({ style: v })}
           />
@@ -1040,7 +886,7 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'batteries-ring' && (
-        <SettingRow label="Bluetooth & Laptop Power">
+        <SettingRow label="Batteries">
           <ActionButton
             size="sm"
             onClick={() =>
@@ -1053,13 +899,13 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'github-contrib' && (
-        <SettingRow label="GitHub Profile & Heatmap Palette">
+        <SettingRow label="GitHub profile">
           <input
             type="text"
             placeholder="GitHub username"
             defaultValue={String(settings.username ?? '')}
             onBlur={(e) => patchSettings({ username: e.target.value.trim() })}
-            className="w-44 rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1 text-[12px] text-[#F4F4F5] focus:border-white/30 focus:outline-none"
+            className="w-44 rounded-full border border-edge bg-paper px-2.5 h-10 text-body text-ink focus:border-ink"
           />
           <SegmentedPill
             size="sm"
@@ -1075,7 +921,7 @@ export const WidgetInspector: React.FC<{
       )}
 
       {instance.kind === 'quick-launch' && (
-        <SettingRow label="Quick Launch Tiles" description="Apps, folders, or URLs launched cleanly on click." stacked>
+        <SettingRow label="Shortcuts" description="Apps, folders or websites that open with a click." stacked>
           <div className="space-y-1.5">
             {(Array.isArray(settings.items)
               ? (settings.items as { label: string; target: string; icon: string }[])
@@ -1097,7 +943,7 @@ export const WidgetInspector: React.FC<{
                     patchSettings({ items: next });
                   }}
                   placeholder="Label"
-                  className="w-28 rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1 text-[12px] text-[#F4F4F5]"
+                  className="w-28 rounded-[2px] border border-line bg-paper px-2.5 py-1 text-body text-ink"
                 />
                 <input
                   type="text"
@@ -1109,7 +955,7 @@ export const WidgetInspector: React.FC<{
                     patchSettings({ items: next });
                   }}
                   placeholder="Target exe / URL"
-                  className="flex-1 rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1 font-mono text-[11.5px] text-[#E4E4E7]"
+                  className="flex-1 rounded-[2px] border border-line bg-paper px-2.5 py-1 text-caption text-ink"
                 />
                 <select
                   value={it.icon || 'globe'}
@@ -1117,7 +963,7 @@ export const WidgetInspector: React.FC<{
                     const next = arr.map((row, j) => (j === idx ? { ...row, icon: e.target.value } : row));
                     patchSettings({ items: next });
                   }}
-                  className="rounded-lg border border-white/10 bg-[#141418] px-2 py-1 text-[11.5px] text-[#F4F4F5]"
+                  className="rounded-[2px] border border-line bg-paper px-2 py-1 text-caption text-ink"
                 >
                   {['terminal', 'folder', 'globe', 'gear', 'github', 'calendar', 'play', 'flame'].map((ic) => (
                     <option key={ic} value={ic}>
@@ -1130,6 +976,226 @@ export const WidgetInspector: React.FC<{
           </div>
         </SettingRow>
       )}
-    </SectionGroup>
+        <SettingRow
+          label="Size"
+          description="You can also scroll over the widget on your desktop."
+          stacked
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {supportedSizes.length > 0 && instance.size !== 'custom' && (
+              <div className="-ml-3.5">
+                <SegmentedPill
+                  size="sm"
+                  value={instance.size as string}
+                  options={supportedSizes.map((sz) => ({ value: sz, label: SIZE_LABELS[sz] ?? sz }))}
+                  onChange={(sz) => void updateWidgetV2(instance.instance_id, { size: sz })}
+                />
+              </div>
+            )}
+            <CleanSlider
+              ariaLabel="Widget scale"
+              min={0.5}
+              max={2.0}
+              step={0.05}
+              value={instance.scale}
+              formatValue={(v) => `${Math.round(v * 100)}%`}
+              widthClass="w-32"
+              onChange={(sc) => void updateWidgetV2(instance.instance_id, { scale: sc })}
+            />
+          </div>
+        </SettingRow>
+
+        <SettingRow label="Finish" stacked>
+          <div className="grid grid-cols-4 gap-x-3 gap-y-5">
+            <PictureOption
+              label="Same as all"
+              active={instance.material === 'inherit'}
+              background="none"
+              height={76}
+              onClick={() => void updateWidgetV2(instance.instance_id, { material: 'inherit' })}
+            >
+              <FinishSample material="inherit" />
+            </PictureOption>
+            {finishes.map((f) => (
+              <PictureOption
+                key={f.id}
+                label={f.label}
+                active={instance.material === f.id}
+                background="none"
+                height={76}
+                onClick={() => void updateWidgetV2(instance.instance_id, { material: f.id })}
+              >
+                <FinishSample material={f.id} />
+              </PictureOption>
+            ))}
+          </div>
+          <ActionButton
+            size="sm"
+            variant="ghost"
+            className="-ml-4"
+            aria-expanded={allFinishes}
+            onClick={() => setAllFinishes((v) => !v)}
+          >
+            {allFinishes ? 'Show fewer' : `Show all ${WIDGET_FINISHES.length + 1} finishes`}
+          </ActionButton>
+        </SettingRow>
+
+        <SettingRow label="Accent" stacked>
+          <AccentPicker
+            value={instance.accent}
+            auto={{
+              value: 'auto',
+              name: 'Same as all widgets',
+              color: 'linear-gradient(135deg, #2f55c8, #f0a27e)',
+            }}
+            onChange={(accent) => void updateWidgetV2(instance.instance_id, { accent })}
+          />
+        </SettingRow>
+      </div>
+
+      <Disclosure title="Placement and more" hint="Exact position, screen, lock and card strength">
+      <SettingRow
+        label="Position"
+        description="Drag it on your desktop, or place it from here."
+        stacked
+      >
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="w-3 text-caption text-mute">X</span>
+              <CleanSlider
+                ariaLabel="Widget horizontal position X"
+                min={0}
+                max={Math.max(100, monW - Math.max(80, instance.width || 240))}
+                step={4}
+                value={instance.x}
+                formatValue={(v) => `${Math.round(v)}px`}
+                widthClass="w-36"
+                onChange={(nx) => void updateWidgetV2(instance.instance_id, { x: Math.round(nx) })}
+              />
+              <input
+                type="number"
+                value={draftX}
+                onChange={(e) => setDraftX(e.target.value)}
+                onBlur={() => {
+                  const n = Number(draftX);
+                  if (Number.isFinite(n)) void updateWidgetV2(instance.instance_id, { x: Math.round(n) });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const n = Number(draftX);
+                    if (Number.isFinite(n)) void updateWidgetV2(instance.instance_id, { x: Math.round(n) });
+                  }
+                }}
+                className="w-16 rounded-full border border-edge bg-paper px-2 h-10 text-body text-ink focus:border-ink"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-3 text-caption text-mute">Y</span>
+              <CleanSlider
+                ariaLabel="Widget vertical position Y"
+                min={0}
+                max={Math.max(100, monH - Math.max(60, instance.height || 140))}
+                step={4}
+                value={instance.y}
+                formatValue={(v) => `${Math.round(v)}px`}
+                widthClass="w-36"
+                onChange={(ny) => void updateWidgetV2(instance.instance_id, { y: Math.round(ny) })}
+              />
+              <input
+                type="number"
+                value={draftY}
+                onChange={(e) => setDraftY(e.target.value)}
+                onBlur={() => {
+                  const n = Number(draftY);
+                  if (Number.isFinite(n)) void updateWidgetV2(instance.instance_id, { y: Math.round(n) });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    const n = Number(draftY);
+                    if (Number.isFinite(n)) void updateWidgetV2(instance.instance_id, { y: Math.round(n) });
+                  }
+                }}
+                className="w-16 rounded-full border border-edge bg-paper px-2 h-10 text-body text-ink focus:border-ink"
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ['tl', 'Top Left'],
+                ['tc', 'Top Center'],
+                ['tr', 'Top Right'],
+                ['c', 'Center'],
+                ['bl', 'Bottom Left'],
+                ['br', 'Bottom Right'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => alignWidget(id)}
+                className="rounded-full border border-line bg-paper h-9 px-3.5 text-body font-medium text-ink transition hover:border-ink hover:text-ink"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </SettingRow>
+
+        <SettingRow label="Card strength">
+          <CleanSlider
+            ariaLabel="Card strength"
+            min={0.25}
+            max={1.0}
+            step={0.05}
+            value={instance.opacity}
+            formatValue={(v) => `${Math.round(v * 100)}%`}
+            onChange={(op) => void updateWidgetV2(instance.instance_id, { opacity: op })}
+          />
+        </SettingRow>
+
+      <SettingRow label="Display">
+        <select
+          value={instance.monitor_id}
+          onChange={(e) => void updateWidgetV2(instance.instance_id, { monitor_id: e.target.value })}
+          className="rounded-full border border-edge bg-paper px-2.5 h-10 text-body text-ink focus:border-ink"
+        >
+          <option value="primary">Primary Monitor</option>
+          {monitors.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.device_name} ({m.width}×{m.height})
+            </option>
+          ))}
+        </select>
+        <div className="flex items-center gap-2 text-body text-mute">
+          <span>Lock</span>
+          <CleanToggle
+            checked={instance.locked}
+            label="Lock this widget"
+            onChange={(v) => void updateWidgetV2(instance.instance_id, { locked: v })}
+          />
+        </div>
+        <div className="flex items-center gap-2 text-body text-mute">
+          <span>Visible</span>
+          <CleanToggle
+            checked={instance.visible}
+            label="Show this widget"
+            onChange={(v) => void updateWidgetV2(instance.instance_id, { visible: v })}
+          />
+        </div>
+      </SettingRow>
+      </Disclosure>
+
+      <ActionButton
+        variant="danger"
+        size="sm"
+        className="mt-8"
+        onClick={() => void removeWidgetV2(instance.instance_id)}
+      >
+        <Trash2 className="h-4 w-4" /> Remove from desktop
+      </ActionButton>
+    </div>
   );
 };

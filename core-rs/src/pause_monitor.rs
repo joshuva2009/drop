@@ -14,9 +14,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible,
     IsZoomed, PostMessageW, CHILDID_SELF, EVENT_OBJECT_HIDE, EVENT_OBJECT_LOCATIONCHANGE,
     EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
-    EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, GWL_EXSTYLE, LWA_ALPHA, OBJID_WINDOW,
+    EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MOVESIZEEND, GWL_EXSTYLE, GWL_STYLE, LWA_ALPHA, OBJID_WINDOW,
     PBT_APMPOWERSTATUSCHANGE, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_APP,
-    WS_EX_LAYERED, WS_EX_TOOLWINDOW, WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
+    WS_CAPTION, WS_EX_LAYERED, WS_EX_TOOLWINDOW, WTS_SESSION_LOCK, WTS_SESSION_UNLOCK,
 };
 
 pub mod pause_flags {
@@ -312,7 +312,12 @@ unsafe extern "system" fn occlusion_enum_proc(hwnd: HWND, lparam: LPARAM) -> BOO
             continue;
         }
         let covers = rect_covers_monitor(&r, &mr);
-        if mon.info.is_primary && covers {
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        let has_caption = (style & WS_CAPTION.0) == WS_CAPTION.0;
+        // Maximized windows with a titlebar (e.g. Chrome/VS Code when taskbar auto-hide is ON)
+        // cover the full monitor rect but are NOT exclusive/F11 fullscreen games or videos.
+        let true_fullscreen = covers && !(zoomed && has_caption);
+        if mon.info.is_primary && true_fullscreen {
             ctx.primary_fullscreen_strict = true;
         }
 

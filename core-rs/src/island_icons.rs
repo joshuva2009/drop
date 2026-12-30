@@ -1157,16 +1157,16 @@ pub unsafe fn draw_sun_icon(
 ) {
     let round = get_round_stroke(d2d);
     let st_ref = round.as_ref();
-    fill_circle(rt, cx, cy, 3.0, color);
+    fill_circle(rt, cx, cy, 2.7, color);
     for i in 0..8 {
         let a = (i as f32) * std::f32::consts::FRAC_PI_4;
         draw_line_styled(
             rt,
-            cx + a.cos() * 4.7,
-            cy + a.sin() * 4.7,
-            cx + a.cos() * 6.5,
-            cy + a.sin() * 6.5,
-            1.35,
+            cx + a.cos() * 4.4,
+            cy + a.sin() * 4.4,
+            cx + a.cos() * 6.0,
+            cy + a.sin() * 6.0,
+            1.4,
             color,
             st_ref,
         );
@@ -1265,9 +1265,9 @@ pub unsafe fn draw_wifi_icon(
         let Ok(brush) = rt.CreateSolidColorBrush(&color, None) else {
             return;
         };
-        for r in [11.0f32, 7.2f32] {
+        for r in [11.2f32, 7.6f32, 4.1f32] {
             let dx = r * 0.78;
-            let y = 17.5 - r * 0.62;
+            let y = 18.2 - r * 0.62;
             if let Ok(geo) = d2d.CreatePathGeometry() {
                 if let Ok(sink) = geo.Open() {
                     sink.BeginFigure(D2D_POINT_2F { x: 12.0 - dx, y }, D2D1_FIGURE_BEGIN_HOLLOW);
@@ -1280,14 +1280,14 @@ pub unsafe fn draw_wifi_icon(
                     });
                     sink.EndFigure(D2D1_FIGURE_END_OPEN);
                     let _ = sink.Close();
-                    rt.DrawGeometry(&geo, &brush, 2.0, st_ref);
+                    rt.DrawGeometry(&geo, &brush, 1.9, st_ref);
                 }
             }
         }
         let dot = D2D1_ELLIPSE {
-            point: D2D_POINT_2F { x: 12.0, y: 18.2 },
-            radiusX: 1.8,
-            radiusY: 1.8,
+            point: D2D_POINT_2F { x: 12.0, y: 18.8 },
+            radiusX: 1.55,
+            radiusY: 1.55,
         };
         rt.FillEllipse(&dot, &brush);
     });
@@ -1309,15 +1309,15 @@ pub unsafe fn draw_bluetooth_icon(
         };
         if let Ok(geo) = d2d.CreatePathGeometry() {
             if let Ok(sink) = geo.Open() {
-                sink.BeginFigure(D2D_POINT_2F { x: 7.5, y: 7.5 }, D2D1_FIGURE_BEGIN_HOLLOW);
-                sink.AddLine(D2D_POINT_2F { x: 16.5, y: 15.5 });
-                sink.AddLine(D2D_POINT_2F { x: 12.0, y: 20.0 });
-                sink.AddLine(D2D_POINT_2F { x: 12.0, y: 4.0 });
-                sink.AddLine(D2D_POINT_2F { x: 16.5, y: 8.5 });
-                sink.AddLine(D2D_POINT_2F { x: 7.5, y: 16.5 });
+                sink.BeginFigure(D2D_POINT_2F { x: 7.5, y: 7.8 }, D2D1_FIGURE_BEGIN_HOLLOW);
+                sink.AddLine(D2D_POINT_2F { x: 16.5, y: 15.6 });
+                sink.AddLine(D2D_POINT_2F { x: 12.0, y: 19.8 });
+                sink.AddLine(D2D_POINT_2F { x: 12.0, y: 4.2 });
+                sink.AddLine(D2D_POINT_2F { x: 16.5, y: 8.4 });
+                sink.AddLine(D2D_POINT_2F { x: 7.5, y: 16.2 });
                 sink.EndFigure(D2D1_FIGURE_END_OPEN);
                 let _ = sink.Close();
-                rt.DrawGeometry(&geo, &brush, 2.0, st_ref);
+                rt.DrawGeometry(&geo, &brush, 1.9, st_ref);
             }
         }
     });

@@ -14,7 +14,9 @@ windows-core = "0.58"
 version = "0.58"
 features = [
     "implement",
+    "Devices_Radios",
     "Foundation",
+    "Foundation_Collections",
     "Foundation_Numerics",
     "Media_Control",
     "Storage_Streams",

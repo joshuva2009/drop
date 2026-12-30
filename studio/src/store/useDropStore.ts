@@ -11,6 +11,8 @@ import {
 } from '../lib/supabase';
 import { selectPackVideoUrl } from '../lib/quality';
 import { decodeShareCode, encodeShareCode } from '../lib/shareCode';
+import { DEFAULT_NATIVE_TB } from '../lib/taskbarLooks';
+import { simAdd, simLayout, simUpdate } from '../lib/widgetSim';
 import {
   DEFAULT_WIDGETS_V2_SNAPSHOT,
   OFFLINE_WIDGET_CATALOG,
@@ -28,6 +30,7 @@ import {
   importLocalMedia,
   installWidgetBundle,
   ipcSend,
+  isTauriRuntime,
   listImportedMedia,
   listInstalledWidgets,
   listenDownloadProgress,
@@ -84,6 +87,7 @@ import type {
   WidgetSkin,
   WidgetTaskEntry,
   WidgetUpdateInfo,
+  WidgetV2Size,
   WidgetsV2Snapshot,
 } from '../types/drop';
 
@@ -369,18 +373,6 @@ interface DropState {
   toggleObsStream: () => Promise<void>;
   updateTaskbarConfig: (patch: Partial<TaskbarConfig>) => Promise<void>;
   updateNativeTbConfig: (patch: Partial<TranslucentTbConfig>) => Promise<void>;
-  applyTranslucentTbPreset: (
-    preset: string,
-    options?: {
-      alpha?: number;
-      color_hex?: string;
-      show_line?: boolean;
-      state?: string;
-      enabled?: boolean;
-      auto_contrast?: boolean;
-      sync_pack_tint?: boolean;
-    },
-  ) => Promise<void>;
   setTaskbarAlignment: (alignment: 'center' | 'left') => Promise<void>;
   setTaskbarAutohide: (autohide: boolean) => Promise<void>;
   addCalendarEvent: (
@@ -560,7 +552,7 @@ export const useDropStore = create<DropState>((set, get) => ({
     style: 'notch',
     theme: 'obsidian',
     accent_hex: '#FFFFFF',
-    scrubber_style: 'waveform',
+    scrubber_style: 'wave',
     motion_mode: 'fluid',
     acrylic_backdrop: false,
     hide_on_fullscreen: true,
@@ -570,7 +562,8 @@ export const useDropStore = create<DropState>((set, get) => ({
     offset_x: 0,
     pinned: false,
     quick_apps: [],
-    bento_cards: ['worldclock', 'todo', 'weather', 'battery'],
+    nav_tabs: ['music', 'controls', 'bento', 'shelf'],
+    bento_cards: ['weather', 'calendar'],
     todo_items: [],
   },
   shelfItems: [],
@@ -698,27 +691,7 @@ export const useDropStore = create<DropState>((set, get) => ({
     palette: 'acid-lime',
     widgets: ['media', 'clock', 'battery'],
     pinned_apps: [],
-    native_tb: {
-      enabled: false,
-      auto_contrast: true,
-      sync_pack_tint: false,
-      rounded_enabled: false,
-      rounded_mode: 'dock',
-      round_on_maximized: true,
-      corner_radius: 14,
-      margin_x: 10,
-      margin_top: 2,
-      margin_bottom: 4,
-      show_pill_border: true,
-      pill_border_hex: '#FFFFFF',
-      pill_border_alpha: 38,
-      desktop: { enabled: true, mode: 'clear', color_hex: '#0A0A0E', alpha: 0, show_line: false },
-      visible_window: { enabled: true, mode: 'blur', color_hex: '#0D0D12', alpha: 90, show_line: false },
-      maximized_window: { enabled: true, mode: 'acrylic', color_hex: '#0A0A0E', alpha: 165, show_line: true },
-      start_opened: { enabled: true, mode: 'acrylic', color_hex: '#0A0A0E', alpha: 185, show_line: true },
-      battery_saver: { enabled: false, mode: 'opaque', color_hex: '#09090B', alpha: 235, show_line: true },
-      ignored_apps: [],
-    },
+    native_tb: DEFAULT_NATIVE_TB,
   },
   nativeTbState: 'normal',
   nativeTbBackend: 'win11_xaml_tap',
@@ -1827,38 +1800,12 @@ export const useDropStore = create<DropState>((set, get) => ({
   },
 
   updateNativeTbConfig: async (patch) => {
-    const cur = get().taskbarConfig.native_tb ?? {
-      enabled: false,
-      auto_contrast: true,
-      sync_pack_tint: false,
-      rounded_enabled: false,
-      rounded_mode: 'dock',
-      round_on_maximized: true,
-      corner_radius: 14,
-      margin_x: 10,
-      margin_top: 2,
-      margin_bottom: 4,
-      show_pill_border: true,
-      pill_border_hex: '#FFFFFF',
-      pill_border_alpha: 38,
-      desktop: { enabled: true, mode: 'clear', color_hex: '#0A0A0E', alpha: 0, show_line: false },
-      visible_window: { enabled: true, mode: 'blur', color_hex: '#0D0D12', alpha: 90, show_line: false },
-      maximized_window: { enabled: true, mode: 'acrylic', color_hex: '#0A0A0E', alpha: 165, show_line: true },
-      start_opened: { enabled: true, mode: 'acrylic', color_hex: '#0A0A0E', alpha: 185, show_line: true },
-      battery_saver: { enabled: false, mode: 'opaque', color_hex: '#09090B', alpha: 235, show_line: true },
-      ignored_apps: [],
-    };
+    const cur = get().taskbarConfig.native_tb ?? DEFAULT_NATIVE_TB;
     const nextNtb: TranslucentTbConfig = { ...cur, ...patch };
     const nextTb = { ...get().taskbarConfig, native_tb: nextNtb };
     set({ taskbarConfig: nextTb });
     await ipcSend('set_taskbar_config', { native_tb: nextNtb } as Record<string, unknown>).catch(() => null);
     await get().pollStats();
-  },
-
-  applyTranslucentTbPreset: async (preset, options) => {
-    await ipcSend('translucent_tb_preset', { preset, ...options }).catch(() => null);
-    await get().pollStats();
-    get().showToast(`Windows Taskbar: ${preset}`);
   },
 
   setTaskbarAlignment: async (alignment) => {
@@ -2147,6 +2094,14 @@ export const useDropStore = create<DropState>((set, get) => ({
   },
 
   addWidgetV2: async (kind, options) => {
+    if (!isTauriRuntime()) {
+      const item = get().widgetsCatalog.find((c) => c.kind === kind);
+      if (!item) return;
+      const added = simAdd(get().widgetsV2, item, options?.size as WidgetV2Size | undefined);
+      set({ widgetsV2: added.snapshot, selectedWidgetInstanceId: added.id });
+      get().showToast('Added to your desktop');
+      return;
+    }
     try {
       await ensureCoreRunning().catch(() => null);
       const res = await ipcSend<{ instance?: { instance_id: string }; instances?: WidgetsV2Snapshot['instances'] }>(
@@ -2162,13 +2117,17 @@ export const useDropStore = create<DropState>((set, get) => ({
       if (res?.instance?.instance_id) {
         set({ selectedWidgetInstanceId: res.instance.instance_id });
       }
-      get().showToast(`Added ${kind} to desktop`);
+      get().showToast('Added to your desktop');
     } catch (err) {
       get().showToast(err instanceof Error ? err.message : 'Failed adding widget');
     }
   },
 
   updateWidgetV2: async (instanceId, patch) => {
+    if (!isTauriRuntime()) {
+      set((s) => ({ widgetsV2: simUpdate(s.widgetsV2, instanceId, patch) }));
+      return;
+    }
     try {
       await ipcSend('widget_update', { instance_id: instanceId, ...patch });
       await get().refreshWidgetsV2();
@@ -2178,6 +2137,16 @@ export const useDropStore = create<DropState>((set, get) => ({
   },
 
   removeWidgetV2: async (instanceId) => {
+    if (!isTauriRuntime()) {
+      set((s) => ({
+        widgetsV2: {
+          ...s.widgetsV2,
+          instances: s.widgetsV2.instances.filter((i) => i.instance_id !== instanceId),
+        },
+        selectedWidgetInstanceId: null,
+      }));
+      return;
+    }
     try {
       await ipcSend('widget_remove', { instance_id: instanceId });
       if (get().selectedWidgetInstanceId === instanceId) {
@@ -2206,13 +2175,19 @@ export const useDropStore = create<DropState>((set, get) => ({
   },
 
   applyWidgetPresetV2: async (presetId) => {
+    if (!isTauriRuntime()) {
+      set((s) => ({
+        widgetsV2: simLayout(s.widgetsV2, presetId),
+        selectedWidgetInstanceId: null,
+      }));
+      return;
+    }
     try {
       await ensureCoreRunning().catch(() => null);
       await ipcSend('widgets_apply_preset', { preset_id: presetId });
       await get().refreshWidgetsV2();
-      const firstId = get().widgetsV2.instances[0]?.instance_id ?? null;
-      set({ selectedWidgetInstanceId: firstId });
-      get().showToast(presetId === 'clean_slate' ? 'Cleared desktop widgets' : `Applied ${presetId.replace('_', ' ')} setup`);
+      set({ selectedWidgetInstanceId: null });
+      get().showToast(presetId === 'clean_slate' ? 'Cleared your desktop' : 'Layout added to your desktop');
     } catch (err) {
       get().showToast(err instanceof Error ? err.message : 'Failed applying preset');
     }

@@ -36,10 +36,11 @@ export function selectPackVideoUrl(
     }
   }
 
+  const isImageUrl = /\.(jpe?g|png|webp)(\?|$)/i.test(pack.pc_video_url) || /fm=(jpg|png|webp)/i.test(pack.pc_video_url);
   return {
     url: pack.pc_video_url,
-    tierLabel: '1080P',
-    filename: `${pack.slug}.mp4`,
+    tierLabel: isImageUrl ? '8K' : '1080P',
+    filename: `${pack.slug}.${isImageUrl ? 'jpg' : 'mp4'}`,
   };
 }
 

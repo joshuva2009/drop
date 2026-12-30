@@ -1,0 +1,15 @@
+name = "drop-api"
+main = "src/index.ts"
+compatibility_date = "2025-05-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "drop-wallpapers"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "drop-wallpapers-media"
+
+[vars]
+PUBLIC_MEDIA_BASE_URL = ""

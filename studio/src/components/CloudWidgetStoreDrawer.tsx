@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Check, Download, RefreshCw, Trash2, X } from 'lucide-react';
+import { useEscape } from '../lib/useEscape';
 import { useDropStore } from '../store/useDropStore';
 
 export const CloudWidgetStoreDrawer: React.FC = () => {
@@ -16,6 +17,8 @@ export const CloudWidgetStoreDrawer: React.FC = () => {
   const [checking, setChecking] = useState(false);
   const [busySlug, setBusySlug] = useState<string | null>(null);
 
+  useEscape(open, () => setOpen(false));
+
   if (!open) return null;
 
   const handleCheckUpdates = async () => {
@@ -26,43 +29,39 @@ export const CloudWidgetStoreDrawer: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-40 flex justify-end bg-black/50 backdrop-blur-[2px]"
+      className="fixed inset-0 z-40 flex justify-end bg-scrim"
       onClick={() => setOpen(false)}
     >
       <aside
-        className="animate-drawer-right flex h-full w-[400px] flex-col border-l border-white/[0.08] bg-[#0D0D10] text-[#F4F4F5]"
+        className="animate-drawer-right flex h-full w-[400px] flex-col border-l border-line bg-paper text-ink"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/8 px-5 py-4">
+        <div className="flex items-center justify-between border-b border-line px-7 py-5">
           <div>
-            <div className="text-[14px] font-medium text-white">
-              Cloud Widget Store
-            </div>
-            <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#6E6E77]">
-              SANDBOXED JSON · SHA-256 VERIFIED
-            </div>
+            <h2 className="font-display text-section">Classic widgets</h2>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => void handleCheckUpdates()}
-              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#18181B] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[#A1A1AA] transition hover:border-white/25 hover:text-white"
+              className="flex items-center gap-1.5 rounded-full border border-line bg-paper h-9 px-3.5 text-body text-mute transition hover:border-ink hover:text-ink"
             >
               <RefreshCw className={`h-3 w-3 ${checking ? 'animate-spin' : ''}`} />
-              <span>OTA Check</span>
+              <span>Update</span>
             </button>
             <button
               type="button"
+              aria-label="Close"
               onClick={() => setOpen(false)}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 text-[#A1A1AA] hover:text-white"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-mute hover:text-ink"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
+        <div className="flex-1 overflow-y-auto px-7 pb-6 divide-y divide-line">
           {cloudWidgets.map((widget) => {
             const installed = installedWidgets.find((i) => i.id === widget.slug);
             const update = widgetUpdates.find((u) => u.slug === widget.slug);
@@ -71,28 +70,27 @@ export const CloudWidgetStoreDrawer: React.FC = () => {
             return (
               <div
                 key={widget.id}
-                className="rounded-xl border border-white/8 bg-[#0A0A0C] p-4 space-y-3"
+                className="py-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[14px] font-medium text-white">
+                      <span className="text-body font-medium text-ink">
                         {widget.name}
                       </span>
-                      <span className="rounded-full border border-white/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-[#A1A1AA]">
+                      <span className="rounded-full border border-line px-2 py-0.5 text-caption text-mute">
                         {widget.skin}
                       </span>
                     </div>
-                    <p className="mt-1 text-[12px] leading-relaxed text-[#A1A1AA]">
+                    <p className="mt-1 text-body leading-relaxed text-mute">
                       {widget.description}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-1">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.08em] text-[#6E6E77]">
-                    v{installed?.version ?? widget.latest_version} · {widget.bundle_size_kb} KB ·{' '}
-                    {widget.required_providers.map((p) => `${p}.*`).join(', ')}
+                <div className="mt-3 flex items-center justify-between">
+                  <div className="text-caption text-mute">
+                    {widget.bundle_size_kb} KB
                   </div>
 
                   <div className="flex items-center gap-1.5">
@@ -105,7 +103,7 @@ export const CloudWidgetStoreDrawer: React.FC = () => {
                           await applyOtaUpdate(update);
                           setBusySlug(null);
                         }}
-                        className="rounded-full bg-[#D2F345] px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#0A0A0C]"
+                        className="h-9 rounded-full bg-ink px-3.5 text-body font-medium text-paper"
                       >
                         Update v{update.latest_version}
                       </button>
@@ -113,8 +111,8 @@ export const CloudWidgetStoreDrawer: React.FC = () => {
 
                     {installed ? (
                       <>
-                        <span className="flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.08em] text-[#A1A1AA]">
-                          <Check className="h-3 w-3 text-emerald-400" />
+                        <span className="flex items-center gap-1 rounded-full border border-line px-2.5 py-1 text-caption text-mute">
+                          <Check className="h-3 w-3 text-ok" />
                           Installed
                         </span>
                         <button
@@ -125,7 +123,7 @@ export const CloudWidgetStoreDrawer: React.FC = () => {
                             await uninstallCloudWidget(widget.slug);
                             setBusySlug(null);
                           }}
-                          className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 text-[#6E6E77] transition hover:border-red-500/40 hover:text-red-400"
+                          className="flex h-9 w-9 items-center justify-center rounded-full border border-line text-mute transition hover:border-danger hover:text-danger"
                           title="Uninstall widget"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -140,7 +138,7 @@ export const CloudWidgetStoreDrawer: React.FC = () => {
                           await installCloudWidget(widget, true);
                           setBusySlug(null);
                         }}
-                        className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-[#0A0A0C] transition hover:bg-zinc-200"
+                        className="flex items-center gap-1.5 rounded-full bg-ink h-9 px-3.5 text-body font-medium text-paper transition hover:bg-ink/85"
                       >
                         <Download className="h-3 w-3" />
                         <span>{isBusy ? 'Installing…' : 'Install'}</span>

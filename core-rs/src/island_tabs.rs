@@ -603,10 +603,297 @@ impl IslandInner {
         active_pill: D2D1_COLOR_F,
         active_text: D2D1_COLOR_F,
     ) {
-        // Left: two slim 36x104 vertical bars (Brightness | Volume)
-        let slider_h = 102.0;
+        if self.controls_subpage == 1 || self.controls_subpage == 2 {
+            let is_wifi = self.controls_subpage == 1;
+            let x0 = bx + 20.0;
+            let w0 = bw - 40.0;
+            let hdr_y = 42.0;
+
+            // Back pill: "< Wi-Fi" or "< Bluetooth"
+            let back_rect = D2D_RECT_F {
+                left: x0,
+                top: hdr_y,
+                right: x0 + 132.0,
+                bottom: hdr_y + 26.0,
+            };
+            fill_rounded_rect(rt, back_rect.left, back_rect.top, 132.0, 26.0, 13.0, subtle_pill);
+            draw_text_aligned(
+                rt,
+                dwrite,
+                if is_wifi { "‹  Wi-Fi" } else { "‹  Bluetooth" },
+                back_rect.left + 10.0,
+                back_rect.top,
+                114.0,
+                26.0,
+                &self.ui_font,
+                11.5,
+                600,
+                fg,
+                DWRITE_TEXT_ALIGNMENT_LEADING,
+            );
+            self.hit_rects.push(HitRect {
+                rect: back_rect,
+                id: HitId::ControlsBack,
+            });
+
+            // Right ON/OFF radio toggle pill
+            let on = if is_wifi { self.wifi_connected } else { self.bluetooth_on };
+            let tog_w = 56.0;
+            let tog_rect = D2D_RECT_F {
+                left: x0 + w0 - tog_w,
+                top: hdr_y,
+                right: x0 + w0,
+                bottom: hdr_y + 26.0,
+            };
+            fill_rounded_rect(
+                rt,
+                tog_rect.left,
+                tog_rect.top,
+                tog_w,
+                26.0,
+                13.0,
+                if on { active_pill } else { subtle_pill },
+            );
+            draw_text_aligned(
+                rt,
+                dwrite,
+                if on { "On" } else { "Off" },
+                tog_rect.left,
+                tog_rect.top,
+                tog_w,
+                26.0,
+                &self.ui_font,
+                10.5,
+                600,
+                if on { active_text } else { muted },
+                DWRITE_TEXT_ALIGNMENT_CENTER,
+            );
+            self.hit_rects.push(HitRect {
+                rect: tog_rect,
+                id: if is_wifi { HitId::TileWifi } else { HitId::TileBluetooth },
+            });
+
+            let list_y = hdr_y + 32.0;
+            let row_h = 30.0;
+            if is_wifi {
+                if self.wifi_networks.is_empty() {
+                    draw_text_aligned(
+                        rt,
+                        dwrite,
+                        if self.wifi_connected { "Scanning networks…" } else { "Wi-Fi is turned off" },
+                        x0,
+                        list_y + 24.0,
+                        w0,
+                        24.0,
+                        &self.ui_font,
+                        11.0,
+                        500,
+                        muted,
+                        DWRITE_TEXT_ALIGNMENT_CENTER,
+                    );
+                } else {
+                    for (idx, net) in self.wifi_networks.iter().take(3).enumerate() {
+                        let ry = list_y + (idx as f32) * (row_h + 4.0);
+                        let row_r = D2D_RECT_F {
+                            left: x0,
+                            top: ry,
+                            right: x0 + w0,
+                            bottom: ry + row_h,
+                        };
+                        fill_rounded_rect(
+                            rt,
+                            row_r.left,
+                            row_r.top,
+                            w0,
+                            row_h,
+                            10.0,
+                            if net.connected {
+                                D2D1_COLOR_F { a: 0.16, ..accent }
+                            } else {
+                                subtle_pill
+                            },
+                        );
+                        draw_wifi_icon(d2d, rt, x0 + 16.0, ry + row_h * 0.5, 13.0, fg);
+                        draw_text_aligned(
+                            rt,
+                            dwrite,
+                            &net.ssid,
+                            x0 + 32.0,
+                            ry + 2.0,
+                            w0 - 122.0,
+                            14.0,
+                            &self.ui_font,
+                            10.5,
+                            600,
+                            fg,
+                            DWRITE_TEXT_ALIGNMENT_LEADING,
+                        );
+                        let sub = if net.connected {
+                            if net.secured { "Connected · Secured" } else { "Connected" }
+                        } else if !net.profile_name.is_empty() {
+                            "Saved"
+                        } else {
+                            "Available"
+                        };
+                        draw_text_aligned(
+                            rt,
+                            dwrite,
+                            sub,
+                            x0 + 32.0,
+                            ry + 15.0,
+                            w0 - 122.0,
+                            12.0,
+                            &self.mono_font,
+                            8.5,
+                            400,
+                            muted,
+                            DWRITE_TEXT_ALIGNMENT_LEADING,
+                        );
+                        let btn_w = 76.0;
+                        let btn_r = D2D_RECT_F {
+                            left: x0 + w0 - btn_w - 6.0,
+                            top: ry + 4.0,
+                            right: x0 + w0 - 6.0,
+                            bottom: ry + row_h - 4.0,
+                        };
+                        fill_rounded_rect(
+                            rt,
+                            btn_r.left,
+                            btn_r.top,
+                            btn_w,
+                            row_h - 8.0,
+                            11.0,
+                            if net.connected { subtle_pill } else { active_pill },
+                        );
+                        draw_text_aligned(
+                            rt,
+                            dwrite,
+                            if net.connected { "Disconnect" } else { "Connect" },
+                            btn_r.left,
+                            btn_r.top,
+                            btn_w,
+                            row_h - 8.0,
+                            &self.ui_font,
+                            9.5,
+                            600,
+                            if net.connected { fg } else { active_text },
+                            DWRITE_TEXT_ALIGNMENT_CENTER,
+                        );
+                        self.hit_rects.push(HitRect {
+                            rect: btn_r,
+                            id: HitId::WifiConnectIdx(idx),
+                        });
+                    }
+                }
+            } else if self.bt_devices.is_empty() {
+                draw_text_aligned(
+                    rt,
+                    dwrite,
+                    if self.bluetooth_on { "No paired devices found" } else { "Bluetooth is turned off" },
+                    x0,
+                    list_y + 24.0,
+                    w0,
+                    24.0,
+                    &self.ui_font,
+                    11.0,
+                    500,
+                    muted,
+                    DWRITE_TEXT_ALIGNMENT_CENTER,
+                );
+            } else {
+                for (idx, dev) in self.bt_devices.iter().take(3).enumerate() {
+                    let ry = list_y + (idx as f32) * (row_h + 4.0);
+                    let row_r = D2D_RECT_F {
+                        left: x0,
+                        top: ry,
+                        right: x0 + w0,
+                        bottom: ry + row_h,
+                    };
+                    fill_rounded_rect(
+                        rt,
+                        row_r.left,
+                        row_r.top,
+                        w0,
+                        row_h,
+                        10.0,
+                        if dev.connected {
+                            D2D1_COLOR_F { a: 0.16, ..accent }
+                        } else {
+                            subtle_pill
+                        },
+                    );
+                    draw_bluetooth_icon(d2d, rt, x0 + 16.0, ry + row_h * 0.5, 13.0, fg);
+                    draw_text_aligned(
+                        rt,
+                        dwrite,
+                        &dev.name,
+                        x0 + 32.0,
+                        ry + 2.0,
+                        w0 - 122.0,
+                        14.0,
+                        &self.ui_font,
+                        10.5,
+                        600,
+                        fg,
+                        DWRITE_TEXT_ALIGNMENT_LEADING,
+                    );
+                    draw_text_aligned(
+                        rt,
+                        dwrite,
+                        if dev.connected { "Connected" } else { "Not connected" },
+                        x0 + 32.0,
+                        ry + 15.0,
+                        w0 - 122.0,
+                        12.0,
+                        &self.mono_font,
+                        8.5,
+                        400,
+                        muted,
+                        DWRITE_TEXT_ALIGNMENT_LEADING,
+                    );
+                    let btn_w = 76.0;
+                    let btn_r = D2D_RECT_F {
+                        left: x0 + w0 - btn_w - 6.0,
+                        top: ry + 4.0,
+                        right: x0 + w0 - 6.0,
+                        bottom: ry + row_h - 4.0,
+                    };
+                    fill_rounded_rect(
+                        rt,
+                        btn_r.left,
+                        btn_r.top,
+                        btn_w,
+                        row_h - 8.0,
+                        11.0,
+                        if dev.connected { subtle_pill } else { active_pill },
+                    );
+                    draw_text_aligned(
+                        rt,
+                        dwrite,
+                        if dev.connected { "Disconnect" } else { "Connect" },
+                        btn_r.left,
+                        btn_r.top,
+                        btn_w,
+                        row_h - 8.0,
+                        &self.ui_font,
+                        9.5,
+                        600,
+                        if dev.connected { fg } else { active_text },
+                        DWRITE_TEXT_ALIGNMENT_CENTER,
+                    );
+                    self.hit_rects.push(HitRect {
+                        rect: btn_r,
+                        id: HitId::BtConnectIdx(idx),
+                    });
+                }
+            }
+            return;
+        }
+
+        // Left: two slim 36x124 vertical bars (Brightness | Volume)
+        let slider_h = 124.0;
         let slider_w = 36.0;
-        let top = 40.0;
+        let top = 42.0;
         let b_rect = D2D_RECT_F {
             left: bx + 20.0,
             top,
@@ -666,40 +953,60 @@ impl IslandInner {
             self.volume_muted,
         );
 
-        // Right: compact 2x2 pill toggles (Wi-Fi, Bluetooth, Focus, Night)
+        // Right: compact 2x2 pill toggles (Wi-Fi split, Bluetooth split, Focus, Night)
         let gx = bx + 108.0;
         let gw = bw - 130.0;
         let gap = 8.0;
         let tile_w = (gw - gap) / 2.0;
-        let tile_h = 32.0;
-        let tiles: [(&str, &str, bool, HitId); 4] = [
+        let tile_h = 40.0;
+        let wifi_sub = self
+            .wifi_networks
+            .iter()
+            .find(|n| n.connected)
+            .map(|n| n.ssid.clone())
+            .unwrap_or_else(|| if self.wifi_connected { "On".to_string() } else { "Off".to_string() });
+        let bt_sub = self
+            .bt_devices
+            .iter()
+            .find(|d| d.connected)
+            .map(|d| d.name.clone())
+            .unwrap_or_else(|| if self.bluetooth_on { "On".to_string() } else { "Off".to_string() });
+        let tiles: [(&str, String, bool, HitId, Option<HitId>); 4] = [
             (
                 "Wi-Fi",
-                if self.wifi_connected { "On" } else { "Off" },
+                wifi_sub,
                 self.wifi_connected,
                 HitId::TileWifi,
+                Some(HitId::TileWifiDetail),
             ),
-            ("Bluetooth", "Pair", false, HitId::TileBluetooth),
+            (
+                "Bluetooth",
+                bt_sub,
+                self.bluetooth_on,
+                HitId::TileBluetooth,
+                Some(HitId::TileBluetoothDetail),
+            ),
             (
                 "Focus",
-                if self.dnd_active { "On" } else { "Off" },
+                if self.dnd_active { "On".to_string() } else { "Off".to_string() },
                 self.dnd_active,
                 HitId::TileDnd,
+                None,
             ),
-            ("Night", "Warm", false, HitId::TileNightLight),
+            (
+                "Night",
+                if self.night_light_on { "On".to_string() } else { "Off".to_string() },
+                self.night_light_on,
+                HitId::TileNightLight,
+                None,
+            ),
         ];
 
-        for (idx, (title, sub, active, hid)) in tiles.iter().enumerate() {
+        for (idx, (title, sub, active, hid, detail_hid)) in tiles.iter().enumerate() {
             let col = idx % 2;
             let row = idx / 2;
             let tx = gx + (col as f32) * (tile_w + gap);
-            let ty = 40.0 + (row as f32) * (tile_h + 5.0);
-            let r = D2D_RECT_F {
-                left: tx,
-                top: ty,
-                right: tx + tile_w,
-                bottom: ty + tile_h,
-            };
+            let ty = 42.0 + (row as f32) * (tile_h + 8.0);
             fill_squircle_rect(
                 d2d,
                 rt,
@@ -720,23 +1027,24 @@ impl IslandInner {
                 D2D1_COLOR_F { a: 0.14, ..fg }
             };
             let badge_fg = if *active { active_text } else { fg };
-            fill_circle(rt, tx + 16.0, ty + 16.0, 14.0, badge_bg);
+            fill_circle(rt, tx + 19.0, ty + 20.0, 13.0, badge_bg);
             match idx {
-                0 => draw_wifi_icon(d2d, rt, tx + 16.0, ty + 16.0, 11.5, badge_fg),
-                1 => draw_bluetooth_icon(d2d, rt, tx + 16.0, ty + 16.0, 11.5, badge_fg),
-                2 => draw_moon_icon(d2d, rt, tx + 16.0, ty + 16.0, 11.5, badge_fg),
-                _ => draw_sun_icon(d2d, rt, tx + 16.0, ty + 16.0, badge_fg),
+                0 => draw_wifi_icon(d2d, rt, tx + 19.0, ty + 20.0, 14.0, badge_fg),
+                1 => draw_bluetooth_icon(d2d, rt, tx + 19.0, ty + 20.0, 14.0, badge_fg),
+                2 => draw_moon_icon(d2d, rt, tx + 19.0, ty + 20.0, 14.0, badge_fg),
+                _ => draw_sun_icon(d2d, rt, tx + 19.0, ty + 20.0, badge_fg),
             }
+            let right_pad = if detail_hid.is_some() { 26.0 } else { 6.0 };
             draw_text_aligned(
                 rt,
                 dwrite,
                 title,
-                tx + 35.0,
-                ty + 4.0,
-                tile_w - 39.0,
-                14.0,
+                tx + 38.0,
+                ty + 6.0,
+                tile_w - 38.0 - right_pad,
+                15.0,
                 &self.ui_font,
-                10.5,
+                11.0,
                 600,
                 fg,
                 DWRITE_TEXT_ALIGNMENT_LEADING,
@@ -745,23 +1053,76 @@ impl IslandInner {
                 rt,
                 dwrite,
                 sub,
-                tx + 35.0,
-                ty + 17.0,
-                tile_w - 39.0,
-                12.0,
+                tx + 38.0,
+                ty + 21.0,
+                tile_w - 38.0 - right_pad,
+                13.0,
                 &self.mono_font,
                 8.5,
                 400,
                 muted,
                 DWRITE_TEXT_ALIGNMENT_LEADING,
             );
-            self.hit_rects.push(HitRect { rect: r, id: *hid });
+            if let Some(dhid) = detail_hid {
+                let split_x = tx + tile_w - 24.0;
+                fill_rounded_rect(
+                    rt,
+                    split_x,
+                    ty + 8.0,
+                    1.0,
+                    tile_h - 16.0,
+                    0.5,
+                    D2D1_COLOR_F { a: 0.14, ..fg },
+                );
+                draw_text_aligned(
+                    rt,
+                    dwrite,
+                    "›",
+                    split_x,
+                    ty,
+                    24.0,
+                    tile_h,
+                    &self.ui_font,
+                    14.0,
+                    600,
+                    muted,
+                    DWRITE_TEXT_ALIGNMENT_CENTER,
+                );
+                self.hit_rects.push(HitRect {
+                    rect: D2D_RECT_F {
+                        left: tx,
+                        top: ty,
+                        right: split_x,
+                        bottom: ty + tile_h,
+                    },
+                    id: *hid,
+                });
+                self.hit_rects.push(HitRect {
+                    rect: D2D_RECT_F {
+                        left: split_x,
+                        top: ty,
+                        right: tx + tile_w,
+                        bottom: ty + tile_h,
+                    },
+                    id: *dhid,
+                });
+            } else {
+                self.hit_rects.push(HitRect {
+                    rect: D2D_RECT_F {
+                        left: tx,
+                        top: ty,
+                        right: tx + tile_w,
+                        bottom: ty + tile_h,
+                    },
+                    id: *hid,
+                });
+            }
         }
 
-        // Slim bottom power row inside y <= 144
-        let py = 115.0;
+        // Slim bottom power row inside y <= 166
+        let py = 138.0;
         let pw = gw;
-        fill_rounded_rect(rt, gx, py, pw, 26.0, 13.0, subtle_pill);
+        fill_rounded_rect(rt, gx, py, pw, 28.0, 14.0, subtle_pill);
         let seg_w = (pw - 6.0) / 3.0;
         let modes = [
             ("battery", "Saver", 0u8),
@@ -774,11 +1135,11 @@ impl IslandInner {
                 left: sx,
                 top: py + 3.0,
                 right: sx + seg_w,
-                bottom: py + 23.0,
+                bottom: py + 25.0,
             };
             let is_sel = self.power_mode == key;
             if is_sel {
-                fill_rounded_rect(rt, sr.left, sr.top, seg_w, 20.0, 10.0, active_pill);
+                fill_rounded_rect(rt, sr.left, sr.top, seg_w, 22.0, 11.0, active_pill);
             }
             draw_text_aligned(
                 rt,
@@ -787,7 +1148,7 @@ impl IslandInner {
                 sr.left,
                 sr.top,
                 seg_w,
-                20.0,
+                22.0,
                 &self.ui_font,
                 10.0,
                 if is_sel { 600 } else { 500 },

@@ -45,6 +45,11 @@ pub enum WidgetKind {
     ClockAesthetic,
     VisualizerEdge,
     MediaBadge,
+    // Gaming Setup Suite (4)
+    GamingFpsHud,
+    GamingSystemRings,
+    GamingAudioReactive,
+    GamingQuickLaunch,
     // Legacy starter/cloud manifests (e.g. Rainmeter legends / custom zip packs)
     LegacyManifest(String),
 }
@@ -79,6 +84,10 @@ impl WidgetKind {
             "clock-aesthetic" => Self::ClockAesthetic,
             "visualizer-edge" => Self::VisualizerEdge,
             "media-badge" => Self::MediaBadge,
+            "gaming-fps-hud" => Self::GamingFpsHud,
+            "gaming-system-rings" => Self::GamingSystemRings,
+            "gaming-audio-reactive" => Self::GamingAudioReactive,
+            "gaming-quick-launch" => Self::GamingQuickLaunch,
             other => Self::LegacyManifest(other.to_string()),
         }
     }
@@ -112,6 +121,10 @@ impl WidgetKind {
             Self::ClockAesthetic => "clock-aesthetic".to_string(),
             Self::VisualizerEdge => "visualizer-edge".to_string(),
             Self::MediaBadge => "media-badge".to_string(),
+            Self::GamingFpsHud => "gaming-fps-hud".to_string(),
+            Self::GamingSystemRings => "gaming-system-rings".to_string(),
+            Self::GamingAudioReactive => "gaming-audio-reactive".to_string(),
+            Self::GamingQuickLaunch => "gaming-quick-launch".to_string(),
             Self::LegacyManifest(id) => id.clone(),
         }
     }
@@ -149,6 +162,10 @@ impl WidgetKind {
             Self::ClockAesthetic => vec![WidgetSize::Hero, WidgetSize::Medium, WidgetSize::Large, WidgetSize::Wide],
             Self::VisualizerEdge => vec![WidgetSize::Wide, WidgetSize::Medium, WidgetSize::Hero],
             Self::MediaBadge => vec![WidgetSize::Medium, WidgetSize::Small, WidgetSize::Wide],
+            Self::GamingFpsHud => vec![WidgetSize::Medium, WidgetSize::Wide],
+            Self::GamingSystemRings => vec![WidgetSize::Medium, WidgetSize::Small],
+            Self::GamingAudioReactive => vec![WidgetSize::Small, WidgetSize::Large],
+            Self::GamingQuickLaunch => vec![WidgetSize::Wide, WidgetSize::Medium],
             Self::LegacyManifest(_) => vec![WidgetSize::Custom(280, 124)],
         }
     }
@@ -167,7 +184,8 @@ impl WidgetKind {
             | Self::MediaLyrics
             | Self::ClockAesthetic
             | Self::VisualizerEdge
-            | Self::MediaBadge => WidgetMaterial::Frameless,
+            | Self::MediaBadge
+            | Self::GamingAudioReactive => WidgetMaterial::Frameless,
             _ => WidgetMaterial::Inherit,
         }
     }
@@ -339,6 +357,20 @@ impl WidgetKind {
                 "ink": "light",
                 "show_controls_on_hover": true,
                 "hide_when_idle": false
+            }),
+            Self::GamingFpsHud => json!({
+                "target_hz": 144,
+                "show_graph": true
+            }),
+            Self::GamingSystemRings => json!({
+                "accent_mode": "tactical"
+            }),
+            Self::GamingAudioReactive => json!({
+                "show_clock": true,
+                "ink": "accent"
+            }),
+            Self::GamingQuickLaunch => json!({
+                "apps": "Steam,Discord,Spotify,Browser,Terminal"
             }),
             Self::LegacyManifest(_) => json!({}),
         }
@@ -600,6 +632,10 @@ pub fn widgets_catalog() -> Vec<WidgetCatalogMeta> {
         ("clock-aesthetic", "Signature Clock", "Clocks", "6 viral aesthetic clock presets: Mond Stencil, Milk Editorial, Anime Glow, Nothing Dots, Vogue Serif, Tokyo Vertical."),
         ("visualizer-edge", "Edge Visualizer", "Media", "Minimalist inverted top-hanging, bottom-rising, or mirrored WASAPI audio spectrum with 0% silence CPU."),
         ("media-badge", "Corner Media Badge", "Media", "Ultra-minimal icon, artist, and track badge with hover playback controls."),
+        ("gaming-fps-hud", "FPS & Perf HUD", "Gaming", "Live FPS, frametime, GPU VRAM, CPU, RAM and frame-pacing graph."),
+        ("gaming-system-rings", "Tri-Ring Monitor", "Gaming", "NZXT/Activity-style triple radial rings for CPU, GPU VRAM, and RAM."),
+        ("gaming-audio-reactive", "VisBubble Spectrum", "Gaming", "360-degree circular WASAPI audio spectrum with centered clock."),
+        ("gaming-quick-launch", "Game Dock", "Gaming", "1-click launcher dock for Steam, Discord, Spotify, Browser and Terminal."),
     ];
 
     specs.iter()

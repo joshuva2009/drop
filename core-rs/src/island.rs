@@ -19,6 +19,7 @@ use crate::island_icons::{
 use crate::logging::{log_info, log_warn};
 use crate::media_controller::MediaSnapshot;
 use crate::notifications::NotificationItem;
+use crate::quick_tools::{BtDeviceEntry, WifiNetworkEntry};
 use crate::stream_tools::StreamToolsSnapshot;
 use drop_shared::{IslandConfig, PackContext, ReminderItem, ShelfItem, WebDrawerPreset};
 use std::cell::RefCell;
@@ -74,7 +75,7 @@ use windows::Win32::Graphics::Dxgi::{
 };
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, ClientToScreen, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject,
-    EndPaint, FillRect, GetDC, GetStockObject, InvalidateRect, MonitorFromRect, ReleaseDC,
+    EndPaint, FillRect, GetDC, GetPixel, GetStockObject, InvalidateRect, MonitorFromRect, ReleaseDC,
     SelectObject, AC_SRC_ALPHA, AC_SRC_OVER, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, BLACK_BRUSH,
     BLENDFUNCTION, DIB_RGB_COLORS, HBRUSH, MONITOR_DEFAULTTONEAREST, PAINTSTRUCT,
 };
@@ -218,9 +219,13 @@ pub enum IslandAction {
     ToggleMicMute,
     SetBrightness(u32),
     ToggleDnd,
-    OpenNightLight,
-    OpenWifiSettings,
-    OpenBluetoothSettings,
+    ToggleNightLight,
+    ToggleWifi,
+    ToggleBluetooth,
+    RefreshControlsLists,
+    WifiConnect(String),
+    WifiDisconnect,
+    BtToggleDevice(u64, bool),
     OpenSoundSettings,
     SetPowerMode(&'static str),
     AudioSetDefaultDevice(String),
@@ -301,7 +306,12 @@ pub(super) enum HitId {
     VolSlider,
     BrightSlider,
     TileWifi,
+    TileWifiDetail,
     TileBluetooth,
+    TileBluetoothDetail,
+    ControlsBack,
+    WifiConnectIdx(usize),
+    BtConnectIdx(usize),
     TileDnd,
     TileNightLight,
     PowerMode(u8),
@@ -693,6 +703,7 @@ struct IslandInner {
     game_strip_hidden: bool,
     smart_dodge_covered: bool,
     any_app_foreground: bool,
+    tuck_titlebar_rgb: (u8, u8, u8),
     wda_excluded: bool,
     backdrop: BackdropCache,
 
@@ -740,7 +751,12 @@ struct IslandInner {
     capture_recording: bool,
     capture_rec_seconds: u64,
     power_mode: String,
+    controls_subpage: u8,
+    wifi_networks: Vec<WifiNetworkEntry>,
+    bt_devices: Vec<BtDeviceEntry>,
     wifi_connected: bool,
+    bluetooth_on: bool,
+    night_light_on: bool,
     has_battery: bool,
     battery_pct: u32,
     ac_online: bool,
@@ -849,6 +865,7 @@ fn tab_hit_id(tab: IslandTab) -> HitId {
 /// Single source of truth for the expanded bottom nav strip.
 /// Returns exact logical-pixel hit rects for every nav tab, centered in the
 /// fixed bottom strip (EXPANDED_H - 32 .. EXPANDED_H - 6) with 6px bottom margin.
+#[allow(dead_code)]
 pub(super) fn compute_nav_rects(
     card_x: f32,
     card_y: f32,
@@ -877,6 +894,7 @@ pub(super) fn compute_nav_rects(
         .collect()
 }
 
+#[allow(dead_code)]
 pub(super) fn compute_nav_gear_rect(
     card_x: f32,
     card_y: f32,
@@ -1119,11 +1137,8 @@ impl IslandInner {
             }
             return false;
         }
-        // Hide the Island completely when another app is running so it never blocks anything
-        // (unless the user explicitly expands it via hotkey/IPC or an alert is showing).
-        if self.is_tucked() {
-            return false;
-        }
+        // Keep the single thin tucked hairline visible at the top bezel when other apps are open;
+        // only hide completely during fullscreen apps/games (fullscreen_hidden above).
         true
     }
 
@@ -1131,7 +1146,7 @@ impl IslandInner {
         let style = self.config.style.as_str();
         let top_gap = if style == "notch" { 0.0 } else { 10.0 };
         if self.is_tucked() {
-            return (76.0, 3.0, 2.0);
+            return (90.0, 5.0, 3.0);
         }
         let (primary, _) = self.active_activities();
         match self.view_state {
@@ -1306,17 +1321,83 @@ impl IslandInner {
         }
     }
 
+    pub(super) fn visible_pager_tabs(&self) -> Vec<(IslandTab, u8, HitId)> {
+        if self.config.nav_tabs.is_empty() {
+            return PAGER_TABS.to_vec();
+        }
+        let mut out = Vec::with_capacity(self.config.nav_tabs.len().min(PAGER_TABS.len()));
+        for &(tab, icon, hid) in &PAGER_TABS {
+            if self.config.nav_tabs.iter().any(|s| s == tab.as_str()) {
+                out.push((tab, icon, hid));
+            }
+        }
+        if out.is_empty() {
+            PAGER_TABS.to_vec()
+        } else {
+            out
+        }
+    }
+
+    pub(super) fn compute_nav_rects_filtered(
+        &self,
+        card_x: f32,
+        card_y: f32,
+        card_w: f32,
+        card_h: f32,
+    ) -> Vec<(IslandTab, D2D_RECT_F)> {
+        let tabs = self.visible_pager_tabs();
+        let n = tabs.len() as f32;
+        let total_w = (n + 1.0) * NAV_TAB_W;
+        let start_x = card_x + (card_w - total_w) * 0.5;
+        let top = card_y + card_h - NAV_BOTTOM_MARGIN - NAV_TAB_H;
+        tabs.into_iter()
+            .enumerate()
+            .map(|(i, (tab, _, _))| {
+                let left = start_x + (i as f32) * NAV_TAB_W;
+                (
+                    tab,
+                    D2D_RECT_F {
+                        left,
+                        top,
+                        right: left + NAV_TAB_W,
+                        bottom: top + NAV_TAB_H,
+                    },
+                )
+            })
+            .collect()
+    }
+
+    pub(super) fn compute_nav_gear_rect_filtered(
+        &self,
+        card_x: f32,
+        card_y: f32,
+        card_w: f32,
+        card_h: f32,
+    ) -> D2D_RECT_F {
+        let n = self.visible_pager_tabs().len() as f32;
+        let total_w = (n + 1.0) * NAV_TAB_W;
+        let start_x = card_x + (card_w - total_w) * 0.5;
+        let top = card_y + card_h - NAV_BOTTOM_MARGIN - NAV_TAB_H;
+        let left = start_x + n * NAV_TAB_W;
+        D2D_RECT_F {
+            left,
+            top,
+            right: left + NAV_TAB_W,
+            bottom: top + NAV_TAB_H,
+        }
+    }
+
     fn nav_hit_test(&self, x: f32, y: f32) -> Option<HitId> {
         if self.view_state != IslandViewState::Expanded {
             return None;
         }
         let inside = |r: D2D_RECT_F| x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-        for (tab, r) in compute_nav_rects(0.0, 0.0, EXPANDED_W, EXPANDED_H) {
+        for (tab, r) in self.compute_nav_rects_filtered(0.0, 0.0, EXPANDED_W, EXPANDED_H) {
             if inside(r) {
                 return Some(tab_hit_id(tab));
             }
         }
-        if inside(compute_nav_gear_rect(0.0, 0.0, EXPANDED_W, EXPANDED_H)) {
+        if inside(self.compute_nav_gear_rect_filtered(0.0, 0.0, EXPANDED_W, EXPANDED_H)) {
             return Some(HitId::TileStudio);
         }
         None
@@ -2386,7 +2467,7 @@ impl IslandInner {
             let cy_local = body_h * 0.5;
 
             if !is_morph {
-                if c <= 0.02 && body_h >= 24.0 {
+                if c <= 0.02 && (body_h >= 24.0 || is_tucked || is_line) {
                     if self.view_state == IslandViewState::Alert
                         || (self.alert.is_some() && body_w >= 240.0 && body_h >= 34.0)
                     {
@@ -2590,9 +2671,10 @@ impl IslandInner {
                 let iy = self.monitor_rect.top + (self.spring_y.val * scale).round() as i32;
                 (ix, iy, iw, ih)
             } else if is_tucked {
-                // Strictly 96x6 logical px centered at y=0 so y>=7px (browser tabs/titlebars) is 100% click-through.
-                let iw = (96.0 * scale).round() as i32;
-                let ih = (6.0 * scale).round().max(6.0) as i32;
+                // Strictly 90x4 logical px at the extreme top edge (y=0..4px) so Chrome tabs/titlebars
+                // below y>=4px are 100% click-through and never disturbed.
+                let iw = (90.0 * scale).round() as i32;
+                let ih = (4.0 * scale).round().max(4.0) as i32;
                 let ix = mon_center_x + clamped_off - (iw / 2);
                 (ix, self.monitor_rect.top, iw, ih)
             } else {
@@ -3122,48 +3204,56 @@ impl IslandInner {
         accent: D2D1_COLOR_F,
     ) {
         if self.is_tucked() || bh < 18.0 {
-            // Smart Auto-Tuck Hairline: 76x3 logical px, r=1.5, at y=2.0 from top edge.
-            // Contrast-safe translucent white bar + 1px dark outline + 14px live-activity center tint.
-            let bar_w = 76.0f32;
-            let bar_h = 3.0f32;
+            // Adaptive titlebar-blended hairline (90x3.5 logical px) that matches the open app beneath it.
+            let bar_w = 90.0f32;
+            let bar_h = 3.5f32;
             let bar_x = bx + bw * 0.5 - bar_w * 0.5;
-            let bar_y = 0.0f32;
-            let fill_col = D2D1_COLOR_F {
-                r: 1.0,
-                g: 1.0,
-                b: 1.0,
-                a: 0.32,
+            let bar_y = 0.75f32;
+            let (sr, sg, sb) = self.tuck_titlebar_rgb;
+            let (fr, fg_c, fb) = (sr as f32 / 255.0, sg as f32 / 255.0, sb as f32 / 255.0);
+            let luma = 0.2126 * fr + 0.7152 * fg_c + 0.0722 * fb;
+            let (fill_col, rim_col) = if luma < 0.50 {
+                (
+                    D2D1_COLOR_F {
+                        r: fr + (1.0 - fr) * 0.34,
+                        g: fg_c + (1.0 - fg_c) * 0.34,
+                        b: fb + (1.0 - fb) * 0.34,
+                        a: 0.78,
+                    },
+                    D2D1_COLOR_F {
+                        r: 1.0,
+                        g: 1.0,
+                        b: 1.0,
+                        a: 0.16,
+                    },
+                )
+            } else {
+                (
+                    D2D1_COLOR_F {
+                        r: fr * 0.52,
+                        g: fg_c * 0.52,
+                        b: fb * 0.52,
+                        a: 0.68,
+                    },
+                    D2D1_COLOR_F {
+                        r: 0.0,
+                        g: 0.0,
+                        b: 0.0,
+                        a: 0.14,
+                    },
+                )
             };
-            let outline_col = D2D1_COLOR_F {
-                r: 0.0,
-                g: 0.0,
-                b: 0.0,
-                a: 0.45,
-            };
-            fill_rounded_rect(rt, bar_x, bar_y, bar_w, bar_h, 1.5, fill_col);
+            fill_rounded_rect(rt, bar_x, bar_y, bar_w, bar_h, 1.75, fill_col);
             stroke_rounded_rect(
                 rt,
                 bar_x - 0.5,
                 bar_y - 0.5,
                 bar_w + 1.0,
                 bar_h + 1.0,
-                2.0,
-                1.0,
-                outline_col,
+                2.25,
+                0.75,
+                rim_col,
             );
-            // Tiny 14px centered live-activity tint (zero extra height, zero continuous animation)
-            let act_col = if self.capture_recording {
-                Some(hex_color("#EF4444", 0.92))
-            } else if self.focus.pomodoro_running {
-                Some(hex_color("#F59E0B", 0.92))
-            } else if self.media.status == "Playing" {
-                Some(hex_color("#A7F3D0", 0.92))
-            } else {
-                None
-            };
-            if let Some(c) = act_col {
-                fill_rounded_rect(rt, bar_x + (bar_w - 14.0) * 0.5, bar_y, 14.0, bar_h, 1.5, c);
-            }
             return;
         }
         let cy = bh * 0.5;
@@ -4281,7 +4371,7 @@ impl IslandInner {
 
         // Fixed always-visible monochrome bottom nav (single source of truth: compute_nav_rects)
         let unread_alerts = self.notifications.iter().any(|n| n.unread);
-        for (tab, r) in compute_nav_rects(bx, 0.0, bw, bh) {
+        for (tab, r) in self.compute_nav_rects_filtered(bx, 0.0, bw, bh) {
             let cx_i = (r.left + r.right) * 0.5;
             let cy_i = (r.top + r.bottom) * 0.5;
             let is_sel = self.active_tab == tab;
@@ -4322,7 +4412,7 @@ impl IslandInner {
                 id: tab_hit_id(tab),
             });
         }
-        let gear_r = compute_nav_gear_rect(bx, 0.0, bw, bh);
+        let gear_r = self.compute_nav_gear_rect_filtered(bx, 0.0, bw, bh);
         let gear_hov = self.hover_hit == Some(HitId::TileStudio);
         draw_nav_icon_sized(
             rt,
@@ -5507,6 +5597,7 @@ impl DropIsland {
                 game_strip_hidden: false,
                 smart_dodge_covered: false,
                 any_app_foreground: false,
+                tuck_titlebar_rgb: (32, 33, 36),
                 wda_excluded: false,
                 backdrop: BackdropCache::new(),
                 view_state: IslandViewState::Resting,
@@ -5587,7 +5678,12 @@ impl DropIsland {
                 capture_recording: false,
                 capture_rec_seconds: 0,
                 power_mode: "balanced".to_string(),
+                controls_subpage: 0,
+                wifi_networks: Vec::new(),
+                bt_devices: Vec::new(),
                 wifi_connected: true,
+                bluetooth_on: false,
+                night_light_on: false,
                 has_battery: false,
                 battery_pct: 100,
                 ac_online: true,
@@ -6031,6 +6127,38 @@ impl DropIsland {
         inner.any_app_foreground = any_app;
         inner.smart_dodge_covered = top_covered;
         let now_tucked = inner.is_tucked();
+        if now_tucked {
+            let cx = inner.monitor_rect.left
+                + (inner.monitor_rect.right - inner.monitor_rect.left) / 2
+                + inner.config.offset_x;
+            let sy = inner.monitor_rect.top + 8;
+            unsafe {
+                let hdc = GetDC(None);
+                if !hdc.0.is_null() {
+                    let mut sum_r = 0u32;
+                    let mut sum_g = 0u32;
+                    let mut sum_b = 0u32;
+                    let mut count = 0u32;
+                    for dx in [-68, 0, 68] {
+                        let px = GetPixel(hdc, cx + dx, sy);
+                        if px.0 != 0xFFFFFFFF {
+                            sum_r += px.0 & 0xFF;
+                            sum_g += (px.0 >> 8) & 0xFF;
+                            sum_b += (px.0 >> 16) & 0xFF;
+                            count += 1;
+                        }
+                    }
+                    let _ = ReleaseDC(None, hdc);
+                    if count > 0 {
+                        inner.tuck_titlebar_rgb = (
+                            (sum_r / count) as u8,
+                            (sum_g / count) as u8,
+                            (sum_b / count) as u8,
+                        );
+                    }
+                }
+            }
+        }
         if (changed || was_tucked != now_tucked)
             && (inner.view_state == IslandViewState::Resting
                 || inner.view_state == IslandViewState::Hidden)
@@ -6128,6 +6256,40 @@ impl DropIsland {
         }
     }
 
+    pub fn set_radio_and_display_status(
+        &self,
+        wifi_on: Option<bool>,
+        bluetooth_on: Option<bool>,
+        night_light_on: Option<bool>,
+    ) {
+        let mut inner = self.inner.borrow_mut();
+        let mut changed = false;
+        if let Some(w) = wifi_on {
+            if inner.wifi_connected != w {
+                inner.wifi_connected = w;
+                changed = true;
+            }
+        }
+        if let Some(b) = bluetooth_on {
+            if inner.bluetooth_on != b {
+                inner.bluetooth_on = b;
+                changed = true;
+            }
+        }
+        if let Some(n) = night_light_on {
+            if inner.night_light_on != n {
+                inner.night_light_on = n;
+                changed = true;
+            }
+        }
+        if changed
+            && inner.view_state == IslandViewState::Expanded
+            && inner.active_tab == IslandTab::Controls
+        {
+            inner.mark_dirty_and_render();
+        }
+    }
+
     pub fn set_audio_devices(
         &self,
         render_devices: Vec<AudioDeviceInfo>,
@@ -6194,6 +6356,21 @@ impl DropIsland {
 
     pub fn expand_to_tab(&self, tab: IslandTab) {
         self.toggle_expand(Some(true), Some(tab));
+    }
+
+    pub fn set_controls_lists(
+        &self,
+        wifi_nets: Vec<WifiNetworkEntry>,
+        bt_devs: Vec<BtDeviceEntry>,
+    ) {
+        let mut inner = self.inner.borrow_mut();
+        inner.wifi_networks = wifi_nets;
+        inner.bt_devices = bt_devs;
+        if inner.view_state == IslandViewState::Expanded
+            && inner.active_tab == IslandTab::Controls
+        {
+            inner.mark_dirty_and_render();
+        }
     }
 
     pub fn set_dnd_active(&self, active: bool) {
@@ -6769,12 +6946,8 @@ impl DropIsland {
                         dwHoverTime: 0,
                     };
                     let _ = TrackMouseEvent(&mut tme);
-                    if was_tucked {
-                        // Keep tucked strip until the 110ms dwell confirms intentional hover.
-                    }
-                    if inner.view_state == IslandViewState::Resting {
-                        let dwell_ms = if was_tucked { 110 } else { 140 };
-                        let _ = SetTimer(hwnd, TIMER_HOVER_EXPAND, dwell_ms, None);
+                    if inner.view_state == IslandViewState::Resting && !was_tucked {
+                        let _ = SetTimer(hwnd, TIMER_HOVER_EXPAND, 140, None);
                     }
                 }
                 LRESULT(0)
@@ -6873,31 +7046,6 @@ impl DropIsland {
                             inner.alerts_scroll = inner.alerts_scroll.saturating_sub(1);
                         }
                         inner.mark_dirty_and_render();
-                    } else {
-                        let cur_idx = tab_index(inner.active_tab);
-                        let next_idx = if delta < 0 {
-                            (cur_idx + 1) % PAGER_TABS.len()
-                        } else {
-                            (cur_idx + PAGER_TABS.len() - 1) % PAGER_TABS.len()
-                        };
-                        let next_tab = PAGER_TABS[next_idx].0;
-                        if next_tab != inner.active_tab {
-                            inner.active_tab = next_tab;
-                            if next_tab == IslandTab::Alerts {
-                                inner.queue_action(IslandAction::NotificationsMarkRead);
-                            }
-                            inner.tab_pill_x.target = tab_pill_x_for(next_tab);
-                            inner.tab_fade.snap(0.85);
-                            inner.tab_fade.target = 1.0;
-                            inner.trigger_micro_anim();
-                            inner.sync_live_timer();
-                            let (_, target_h) = inner.expanded_size();
-                            if (inner.spring_h.target - target_h).abs() > 1.0 {
-                                inner.sync_targets_and_animate(false);
-                            } else {
-                                inner.mark_dirty_and_render();
-                            }
-                        }
                     }
                 }
                 LRESULT(0)
@@ -6933,7 +7081,11 @@ impl DropIsland {
                         HitId::TabShelf => inner.active_tab = IslandTab::Shelf,
                         HitId::TabClipboard => inner.active_tab = IslandTab::Clipboard,
                         HitId::TabBento => inner.active_tab = IslandTab::Bento,
-                        HitId::TabControls => inner.active_tab = IslandTab::Controls,
+                        HitId::TabControls => {
+                            inner.active_tab = IslandTab::Controls;
+                            inner.controls_subpage = 0;
+                            inner.queue_action(IslandAction::RefreshControlsLists);
+                        }
                         HitId::TabCapture => inner.active_tab = IslandTab::Capture,
                         HitId::TabAudio => inner.active_tab = IslandTab::Audio,
                         HitId::QuickMicMute => inner.queue_action(IslandAction::ToggleMicMute),
@@ -6984,12 +7136,42 @@ impl DropIsland {
                             let _ = SetCapture(hwnd);
                             inner.handle_slider_drag(x, y, SliderDragKind::Bright);
                         }
-                        HitId::TileWifi => inner.queue_action(IslandAction::OpenWifiSettings),
+                        HitId::TileWifi => inner.queue_action(IslandAction::ToggleWifi),
+                        HitId::TileWifiDetail => {
+                            inner.controls_subpage = 1;
+                            inner.queue_action(IslandAction::RefreshControlsLists);
+                        }
                         HitId::TileBluetooth => {
-                            inner.queue_action(IslandAction::OpenBluetoothSettings)
+                            inner.queue_action(IslandAction::ToggleBluetooth)
+                        }
+                        HitId::TileBluetoothDetail => {
+                            inner.controls_subpage = 2;
+                            inner.queue_action(IslandAction::RefreshControlsLists);
+                        }
+                        HitId::ControlsBack => {
+                            inner.controls_subpage = 0;
+                        }
+                        HitId::WifiConnectIdx(i) => {
+                            if let Some(net) = inner.wifi_networks.get(i).cloned() {
+                                if net.connected {
+                                    inner.queue_action(IslandAction::WifiDisconnect);
+                                } else {
+                                    inner.queue_action(IslandAction::WifiConnect(net.profile_name));
+                                }
+                            }
+                        }
+                        HitId::BtConnectIdx(i) => {
+                            if let Some(dev) = inner.bt_devices.get(i).cloned() {
+                                inner.queue_action(IslandAction::BtToggleDevice(
+                                    dev.address,
+                                    dev.connected,
+                                ));
+                            }
                         }
                         HitId::TileDnd => inner.queue_action(IslandAction::ToggleDnd),
-                        HitId::TileNightLight => inner.queue_action(IslandAction::OpenNightLight),
+                        HitId::TileNightLight => {
+                            inner.queue_action(IslandAction::ToggleNightLight)
+                        }
                         HitId::PowerMode(idx) => {
                             let mode = match idx {
                                 0 => "battery",

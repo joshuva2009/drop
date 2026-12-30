@@ -7,6 +7,7 @@ mod legacy;
 mod presets;
 mod render_aesthetic;
 mod render_clocks;
+mod render_gaming;
 mod render_media;
 mod render_productivity;
 mod render_system;
@@ -299,7 +300,10 @@ impl WidgetRuntime {
         self.v2.enabled
             && self.instances.iter().any(|i| {
                 i.cfg.visible
-                    && i.kind == WidgetKind::VisualizerEdge
+                    && matches!(
+                        i.kind,
+                        WidgetKind::VisualizerEdge | WidgetKind::GamingAudioReactive
+                    )
                     && (self.desktop_peek_active || !self.occluded_monitors.contains(&i.cfg.monitor_id))
             })
     }
@@ -319,7 +323,11 @@ impl WidgetRuntime {
         }
         let mut any_dirty = false;
         for inst in &mut self.instances {
-            if inst.kind == WidgetKind::VisualizerEdge && inst.cfg.visible {
+            if matches!(
+                inst.kind,
+                WidgetKind::VisualizerEdge | WidgetKind::GamingAudioReactive
+            ) && inst.cfg.visible
+            {
                 inst.dirty = true;
                 any_dirty = true;
             }
@@ -1834,6 +1842,35 @@ impl WidgetRuntime {
                     }
                 }
             }
+            (WidgetKind::GamingQuickLaunch, id) if id.starts_with("launch_idx:") => {
+                if let Ok(li) = id.trim_start_matches("launch_idx:").parse::<usize>() {
+                    let defaults = ["steam://open/main", "discord://", "spotify:", "https://", "wt.exe"];
+                    let apps_str = self.instances[idx]
+                        .cfg
+                        .settings
+                        .get("apps")
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("Steam,Discord,Spotify,Browser,Terminal");
+                    let names: Vec<&str> = apps_str.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
+                    let target_owned: String = if let Some(name) = names.get(li) {
+                        let lower = name.to_ascii_lowercase();
+                        match lower.as_str() {
+                            "steam" => "steam://open/main".to_string(),
+                            "discord" => "discord://".to_string(),
+                            "spotify" => "spotify:".to_string(),
+                            "browser" => "https://".to_string(),
+                            "terminal" => "wt.exe".to_string(),
+                            "obs" => "obs64.exe".to_string(),
+                            _ => name.to_string(),
+                        }
+                    } else {
+                        defaults.get(li).copied().unwrap_or("").to_string()
+                    };
+                    if !target_owned.is_empty() {
+                        shell_open_safe(&target_owned);
+                    }
+                }
+            }
             _ => {}
         }
         None
@@ -2294,7 +2331,10 @@ impl WidgetRuntime {
                         subs.push("weather".to_string())
                     }
                     WidgetKind::BatteriesRing => subs.push("battery".to_string()),
-                    WidgetKind::SystemTelemetry | WidgetKind::NetworkSpeed => {
+                    WidgetKind::SystemTelemetry
+                    | WidgetKind::NetworkSpeed
+                    | WidgetKind::GamingFpsHud
+                    | WidgetKind::GamingSystemRings => {
                         subs.push("system".to_string())
                     }
                     WidgetKind::GithubContrib => subs.push("github".to_string()),
@@ -2318,7 +2358,13 @@ impl WidgetRuntime {
                 }
                 let active_unoccluded = !inst.occluded || self.desktop_peek_active;
                 match inst.kind {
-                    WidgetKind::SystemTelemetry if active_unoccluded => bsubs.telemetry = true,
+                    WidgetKind::SystemTelemetry
+                    | WidgetKind::GamingFpsHud
+                    | WidgetKind::GamingSystemRings
+                        if active_unoccluded =>
+                    {
+                        bsubs.telemetry = true
+                    }
                     WidgetKind::NetworkSpeed if active_unoccluded => bsubs.network = true,
                     WidgetKind::StorageDrives if active_unoccluded => bsubs.drives = true,
                     WidgetKind::BatteriesRing if active_unoccluded => bsubs.batteries = true,
@@ -2999,6 +3045,51 @@ impl WidgetRuntime {
                                 inst_ro.hover_region.is_some() || inst_ro.cfg.locked == false,
                                 &mut hits,
                             ),
+                            WidgetKind::GamingFpsHud => render_gaming::render_gaming_fps_hud(
+                                &d2d,
+                                &dw,
+                                rt,
+                                card_rect,
+                                bus_ref,
+                                accent,
+                                &inst_ro.cfg.settings,
+                            ),
+                            WidgetKind::GamingSystemRings => {
+                                render_gaming::render_gaming_system_rings(
+                                    &d2d,
+                                    &dw,
+                                    rt,
+                                    card_rect,
+                                    bus_ref,
+                                    accent,
+                                    &inst_ro.cfg.settings,
+                                )
+                            }
+                            WidgetKind::GamingAudioReactive => {
+                                let st_now = unsafe { GetLocalTime() };
+                                render_gaming::render_gaming_audio_reactive(
+                                    &d2d,
+                                    &dw,
+                                    rt,
+                                    card_rect,
+                                    &self.spectrum_bands,
+                                    !self.spectrum_silent,
+                                    &st_now,
+                                    accent,
+                                    &inst_ro.cfg.settings,
+                                )
+                            }
+                            WidgetKind::GamingQuickLaunch => {
+                                render_gaming::render_gaming_quick_launch(
+                                    &d2d,
+                                    &dw,
+                                    rt,
+                                    card_rect,
+                                    &inst_ro.cfg.settings,
+                                    &mut hits,
+                                    inst_ro.hover_region.as_deref(),
+                                )
+                            }
                             WidgetKind::LegacyManifest(_) => {}
                         }
                     }
@@ -3149,9 +3240,14 @@ fn compute_v2_render_key(
             let sum: u32 = bus.batteries.iter().map(|d| d.percent as u32).sum();
             format!("{base}:bat{}:{sum}", bus.batteries.len())
         }
-        WidgetKind::SystemTelemetry => format!(
-            "{base}:sys{:.0}:{:.0}:{}",
-            bus.telemetry.cpu_pct, bus.telemetry.ram_pct, bus.telemetry.uptime_sec
+        WidgetKind::SystemTelemetry
+        | WidgetKind::GamingFpsHud
+        | WidgetKind::GamingSystemRings => format!(
+            "{base}:sys{:.0}:{:.0}:{}:{}",
+            bus.telemetry.cpu_pct,
+            bus.telemetry.ram_pct,
+            bus.telemetry.gpu_vram_pct,
+            bus.telemetry.uptime_sec
         ),
         WidgetKind::NetworkSpeed => format!(
             "{base}:net{:.0}:{:.0}",
@@ -3219,11 +3315,15 @@ fn refresh_policy_for(inst: &WidgetInstance) -> RefreshPolicy {
         WidgetKind::ClockFlip
         | WidgetKind::ClockWorld
         | WidgetKind::ClockAesthetic
+        | WidgetKind::GamingAudioReactive
         | WidgetKind::ProgressTime
         | WidgetKind::CountdownEvent
         | WidgetKind::CalendarUpnext => RefreshPolicy::MinuteTick,
         WidgetKind::VisualizerEdge | WidgetKind::MediaBadge => RefreshPolicy::EventDrivenOnly,
-        WidgetKind::SystemTelemetry | WidgetKind::NetworkSpeed => RefreshPolicy::SecondTickActiveOnly,
+        WidgetKind::SystemTelemetry
+        | WidgetKind::NetworkSpeed
+        | WidgetKind::GamingFpsHud
+        | WidgetKind::GamingSystemRings => RefreshPolicy::SecondTickActiveOnly,
         WidgetKind::WeatherCurrent | WidgetKind::WeatherForecast => RefreshPolicy::SlowInterval(30),
         WidgetKind::BatteriesRing => RefreshPolicy::SlowInterval(1),
         WidgetKind::StorageDrives => RefreshPolicy::SlowInterval(5),

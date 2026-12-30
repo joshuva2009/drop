@@ -1,5 +1,6 @@
 export type NavTab =
   | 'wallpapers'
+  | 'creators'
   | 'appearance'
   | 'island'
   | 'taskbar'
@@ -39,8 +40,18 @@ export type IslandTheme =
   | 'sakura'
   | 'paper'
   | 'play'
+  | 'pearl'
+  | 'sand'
+  | 'sage'
+  | 'blush'
+  | 'slate'
+  | 'ocean'
+  | 'espresso'
+  | 'wine'
+  | 'plum'
+  | 'olive'
   | 'sync';
-export type IslandScrubberStyle = 'bar' | 'waveform' | 'dots';
+export type IslandScrubberStyle = 'wave' | 'waveform' | 'dots' | 'bar';
 export type RestingMusicStyle = 'vinyl' | 'waveform';
 export type IslandMotionMode = 'fluid' | 'balanced' | 'battery_saver';
 export type AutoPauseMode = 'any_window' | 'maximized_or_fullscreen' | 'fullscreen_only';
@@ -69,6 +80,7 @@ export interface IslandConfig {
   offset_x: number;
   pinned: boolean;
   quick_apps?: PinnedApp[];
+  nav_tabs?: string[];
   bento_cards?: string[];
   todo_items?: BentoTodoItem[];
   state?: string;
@@ -326,6 +338,9 @@ export interface PinnedApp {
   args: string;
 }
 
+/** 'fade' melts upward into the wallpaper, 'across' blends left to right. */
+export type TbGradientMode = 'none' | 'fade' | 'across';
+
 export type TbStateMode = 'normal' | 'opaque' | 'clear' | 'blur' | 'acrylic';
 
 export interface TbStateRule {
@@ -350,6 +365,11 @@ export interface TranslucentTbConfig {
   show_pill_border?: boolean;
   pill_border_hex?: string;
   pill_border_alpha?: number;
+  /** Second outline color, empty for a single color. */
+  pill_border2_hex?: string;
+  pill_border_px?: number;
+  gradient_mode?: TbGradientMode;
+  gradient_hex?: string;
   desktop: TbStateRule;
   visible_window: TbStateRule;
   maximized_window: TbStateRule;
@@ -574,13 +594,10 @@ export interface PlayTimeRecord {
 }
 
 export type WidgetV2Size = 'small' | 'medium' | 'large' | 'wide' | 'hero' | 'custom';
-export type WidgetV2Material =
-  | 'inherit'
-  | 'obsidian'
-  | 'liquid_glass'
-  | 'clear_glass'
-  | 'textured_glass'
-  | 'frameless';
+/** Any solid island finish works on widgets too. */
+export type WidgetV2Material = 'inherit' | 'frameless' | 'outline' | IslandTheme;
+export type WidgetCardShape = 'sharp' | 'soft' | 'round' | 'extra';
+export type WidgetCardEdge = 'fine' | 'none' | 'accent' | 'double';
 
 export interface WidgetCatalogItem {
   kind: string;
@@ -611,6 +628,7 @@ export interface WidgetInstanceInfo {
   scale: number;
   occluded: boolean;
   settings: Record<string, unknown>;
+  dpi_scale?: number;
 }
 
 export interface WeatherDefaultConfig {
@@ -626,6 +644,10 @@ export interface WidgetsV2Snapshot {
   snap_to_grid: boolean;
   sync_material_with_island: boolean;
   global_material: WidgetV2Material;
+  card_shape?: WidgetCardShape;
+  card_edge?: WidgetCardEdge;
+  /** 'auto' follows the wallpaper. */
+  global_accent?: string;
   peek_hotkey_enabled: boolean;
   desktop_peek_active: boolean;
   weather_default: WeatherDefaultConfig;

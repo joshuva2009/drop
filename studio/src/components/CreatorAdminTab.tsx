@@ -81,9 +81,9 @@ export const CreatorAdminTab: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#111115] p-5">
-        <div className="flex items-center gap-2 text-[14px] font-semibold text-[#F4F4F5]">
-          <Shield className="h-4 w-4 text-emerald-400" />
+      <div className="space-y-3 rounded-[2px] border border-line bg-wash p-5">
+        <div className="flex items-center gap-2 text-body font-medium text-ink">
+          <Shield className="h-4 w-4 text-ok" />
           <span>Invite a Friend</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -92,9 +92,9 @@ export const CreatorAdminTab: React.FC = () => {
             value={friendLabel}
             onChange={(e) => setFriendLabel(e.target.value)}
             placeholder="Friend's name (e.g. Kaito)"
-            className="flex-1 min-w-[200px] rounded-lg border border-white/[0.08] bg-[#16161A] px-3 py-2 text-[12.5px] text-[#F4F4F5] focus:border-white/25 focus:outline-none"
+            className="flex-1 min-w-[200px] rounded-[2px] border border-edge bg-paper px-3 py-2 text-body text-ink focus:border-ink"
           />
-          <label className="flex items-center gap-2 text-[12px] text-[#A1A1AA]">
+          <label className="flex items-center gap-2 text-body text-mute">
             <input
               type="checkbox"
               checked={grantAuto}
@@ -105,7 +105,7 @@ export const CreatorAdminTab: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleCreateInvite()}
-            className="rounded-lg bg-white px-4 py-2 text-[12.5px] font-semibold text-[#09090B]"
+            className="rounded-[2px] bg-ink px-4 py-2 text-body font-medium text-paper"
           >
             Generate Invite Code
           </button>
@@ -114,17 +114,17 @@ export const CreatorAdminTab: React.FC = () => {
 
       {invites.length > 0 && (
         <div className="space-y-2">
-          <h4 className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#686870]">
+          <h4 className="text-caption font-medium text-mute">
             Active Invites ({invites.length})
           </h4>
           {invites.map((inv) => (
             <div
               key={inv.code}
-              className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#111115] px-4 py-2"
+              className="flex items-center justify-between rounded-[2px] border border-line bg-wash px-4 py-2"
             >
               <div>
-                <div className="font-mono text-[12.5px] text-[#F4F4F5]">{inv.code}</div>
-                <div className="text-[11px] text-[#8E8E96]">
+                <div className="text-body text-ink">{inv.code}</div>
+                <div className="text-caption text-mute">
                   {inv.label || 'Friend'} · {inv.uses_count}/{inv.max_uses} used · {inv.grant_auto_approve ? 'Auto-approve' : 'Review queue'}
                 </div>
               </div>
@@ -134,7 +134,7 @@ export const CreatorAdminTab: React.FC = () => {
                   void navigator.clipboard.writeText(inv.code);
                   showToast(`Copied ${inv.code}`);
                 }}
-                className="rounded-md p-1.5 text-[#8E8E96] hover:text-white"
+                className="rounded-[2px] p-1.5 text-mute hover:text-ink"
                 aria-label="Copy invite code"
               >
                 <Copy className="h-3.5 w-3.5" />
@@ -146,17 +146,17 @@ export const CreatorAdminTab: React.FC = () => {
 
       {creators.length > 0 && (
         <div className="space-y-2">
-          <h4 className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#686870]">
+          <h4 className="text-caption font-medium text-mute">
             Friends & Creators ({creators.length})
           </h4>
           {creators.map((c) => (
             <div
               key={c.id}
-              className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#111115] px-4 py-2"
+              className="flex items-center justify-between rounded-[2px] border border-line bg-wash px-4 py-2"
             >
               <div>
-                <div className="text-[13px] font-medium text-[#F4F4F5]">@{c.username}</div>
-                <div className="font-mono text-[10.5px] text-[#8E8E96]">
+                <div className="text-body font-medium text-ink">@{c.username}</div>
+                <div className="text-caption text-mute">
                   {c.role.toUpperCase()} · {c.auto_approve ? 'Auto-Approve ON' : 'Manual Review'}
                 </div>
               </div>
@@ -165,14 +165,14 @@ export const CreatorAdminTab: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handleToggleAuto(c)}
-                    className="rounded-md border border-white/[0.08] px-2.5 py-1 text-[11px] text-[#D4D4D8] hover:border-white/25"
+                    className="rounded-[2px] border border-line px-2.5 py-1 text-caption text-ink hover:border-ink"
                   >
                     Toggle Auto
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleRevoke(c)}
-                    className="rounded-md border border-red-500/25 px-2.5 py-1 text-[11px] text-red-300 hover:bg-red-500/10"
+                    className="rounded-[2px] border border-danger px-2.5 py-1 text-caption text-danger hover:bg-danger/[0.07]"
                   >
                     Revoke
                   </button>
@@ -184,22 +184,22 @@ export const CreatorAdminTab: React.FC = () => {
       )}
 
       <div className="space-y-2">
-        <h4 className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#686870]">
+        <h4 className="text-caption font-medium text-mute">
           Submission Queue ({pending.length})
         </h4>
         {pending.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.07] bg-[#111115] px-4 py-6 text-center text-[12px] text-[#686870]">
+          <div className="rounded-[2px] border border-line bg-wash px-4 py-6 text-center text-body text-mute">
             No pending friend submissions.
           </div>
         ) : (
           pending.map((wp) => (
             <div
               key={wp.id}
-              className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#111115] px-4 py-2.5"
+              className="flex items-center justify-between rounded-[2px] border border-line bg-wash px-4 py-2.5"
             >
               <div>
-                <div className="text-[13px] font-medium text-[#F4F4F5]">{wp.title}</div>
-                <div className="font-mono text-[10.5px] text-[#8E8E96]">
+                <div className="text-body font-medium text-ink">{wp.title}</div>
+                <div className="text-caption text-mute">
                   by @{wp.creator_name} · {wp.category} · {wp.license}
                 </div>
               </div>
@@ -207,7 +207,7 @@ export const CreatorAdminTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void handleModerate(wp, { status: 'published' })}
-                  className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 px-2.5 py-1 text-[11px] text-emerald-300"
+                  className="inline-flex items-center gap-1 rounded-[2px] bg-ok/[0.08] px-2.5 py-1 text-caption text-ok"
                 >
                   <Check className="h-3 w-3" />
                   Approve
@@ -215,7 +215,7 @@ export const CreatorAdminTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void handleModerate(wp, { status: 'published', featured: true })}
-                  className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2.5 py-1 text-[11px] text-white"
+                  className="inline-flex items-center gap-1 rounded-[2px] bg-ink/[0.07] px-2.5 py-1 text-caption text-ink"
                 >
                   <Star className="h-3 w-3" />
                   Feature
@@ -223,7 +223,7 @@ export const CreatorAdminTab: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void handleModerate(wp, { status: 'rejected' })}
-                  className="inline-flex items-center gap-1 rounded-md bg-red-500/15 px-2.5 py-1 text-[11px] text-red-300"
+                  className="inline-flex items-center gap-1 rounded-[2px] bg-danger/[0.07] px-2.5 py-1 text-caption text-danger"
                 >
                   <X className="h-3 w-3" />
                   Reject

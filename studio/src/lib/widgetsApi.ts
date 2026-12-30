@@ -9,40 +9,6 @@ import type {
   WidgetsV2Snapshot,
 } from '../types/drop';
 
-export interface WidgetPresetMeta {
-  id: string;
-  label: string;
-  description: string;
-}
-
-export const WIDGET_PRESETS: WidgetPresetMeta[] = [
-  {
-    id: 'mond_dark',
-    label: 'Mond (Clock & Date)',
-    description: 'Minimalist cut-stencil hero clock, corner media badge & bottom-rising visualizer',
-  },
-  {
-    id: 'milk_manga',
-    label: 'Skin Milk Suite',
-    description: 'Top-hanging spectrum visualizer, vertical editorial clock & dark media badge',
-  },
-  {
-    id: 'anime_katana',
-    label: 'Anime Glow / Katana',
-    description: 'Glowing calligraphy-style hero clock, corner media badge & bottom visualizer',
-  },
-  {
-    id: 'sonoma_glass',
-    label: 'macOS Sonoma Glass',
-    description: 'Liquid Glass Batteries, World Clock, Weather, Now Playing & Activity cards',
-  },
-  {
-    id: 'clean_slate',
-    label: 'Clear All',
-    description: 'Remove all desktop widgets cleanly',
-  },
-];
-
 export const OFFLINE_WIDGET_CATALOG: WidgetCatalogItem[] = [
   {
     kind: 'clock-depth',
@@ -297,7 +263,7 @@ export const OFFLINE_WIDGET_CATALOG: WidgetCatalogItem[] = [
     kind: 'clock-aesthetic',
     name: 'Signature Clock',
     category: 'Clocks',
-    description: '6 viral aesthetic clock styles: Mond Stencil, Milk Editorial, Anime Glow, Nothing Dots, Vogue Serif, Tokyo Vertical.',
+    description: 'Ten clock styles, from cut-out letters to the time in words.',
     supported_sizes: ['hero', 'medium', 'large', 'wide'],
     default_size: 'hero',
     default_material: 'frameless',
@@ -343,6 +309,56 @@ export const OFFLINE_WIDGET_CATALOG: WidgetCatalogItem[] = [
       hide_when_idle: false,
     },
   },
+  {
+    kind: 'gaming-fps-hud',
+    name: 'FPS & Perf HUD',
+    category: 'Gaming',
+    description: 'Live FPS, frametime, GPU VRAM, CPU, RAM and frame-pacing graph.',
+    supported_sizes: ['medium', 'wide'],
+    default_size: 'medium',
+    default_material: 'inherit',
+    default_settings: {
+      target_hz: 144,
+      show_graph: true,
+    },
+  },
+  {
+    kind: 'gaming-system-rings',
+    name: 'Tri-Ring Monitor',
+    category: 'Gaming',
+    description: 'NZXT/Activity-style triple radial rings for CPU, GPU VRAM, and RAM.',
+    supported_sizes: ['medium', 'small'],
+    default_size: 'medium',
+    default_material: 'inherit',
+    default_settings: {
+      accent_mode: 'tactical',
+    },
+  },
+  {
+    kind: 'gaming-audio-reactive',
+    name: 'VisBubble Spectrum',
+    category: 'Gaming',
+    description: '360-degree circular WASAPI audio spectrum with centered clock.',
+    supported_sizes: ['small', 'large'],
+    default_size: 'small',
+    default_material: 'frameless',
+    default_settings: {
+      show_clock: true,
+      ink: 'accent',
+    },
+  },
+  {
+    kind: 'gaming-quick-launch',
+    name: 'Game Dock',
+    category: 'Gaming',
+    description: '1-click launcher dock for Steam, Discord, Spotify, Browser and Terminal.',
+    supported_sizes: ['wide', 'medium'],
+    default_size: 'wide',
+    default_material: 'inherit',
+    default_settings: {
+      apps: 'Steam,Discord,Spotify,Browser,Terminal',
+    },
+  },
 ];
 
 export const DEFAULT_WIDGETS_V2_SNAPSHOT: WidgetsV2Snapshot = {
@@ -351,6 +367,9 @@ export const DEFAULT_WIDGETS_V2_SNAPSHOT: WidgetsV2Snapshot = {
   snap_to_grid: true,
   sync_material_with_island: true,
   global_material: 'liquid_glass',
+  card_shape: 'round',
+  card_edge: 'fine',
+  global_accent: 'auto',
   peek_hotkey_enabled: true,
   desktop_peek_active: false,
   weather_default: { city: 'Chennai', lat: 13.0827, lon: 80.2707, unit: 'C' },
@@ -410,3 +429,38 @@ export async function geocodeCityIpc(query: string): Promise<GeocodeCityResult[]
   });
   return Array.isArray(res?.results) ? res.results : [];
 }
+
+/** What each widget is for, in plain words. */
+export const WIDGET_BLURBS: Record<string, string> = {
+  'clock-aesthetic': 'Ten clock styles, from cut-out letters to the time in words.',
+  'clock-depth': 'Big lock-screen numbers with the date above.',
+  'clock-flip': 'Tiles that flip over as the minutes change.',
+  'clock-analog': 'A round dial with a sweeping second hand.',
+  'clock-world': 'The time in up to four cities.',
+  'calendar-month': 'The month at a glance, with today marked.',
+  'calendar-upnext': 'Your next event, with a button to join.',
+  'progress-time': 'How much of the year, month and day has gone.',
+  'pomodoro-focus': 'A focus timer that also shows in your island.',
+  'countdown-event': 'Days left until something you care about.',
+  'tasks-checklist': 'A short list you can tick off on the desktop.',
+  'notes-scratchpad': 'A small card for quick notes.',
+  'habits-grid': 'Tick off habits and watch the streaks grow.',
+  'quotes-daily': 'A line worth reading. Click for another.',
+  'media-vinyl': 'The song that’s playing, with controls.',
+  'media-lyrics': 'Lyrics that keep up with the song.',
+  'media-badge': 'A tiny note with the song and artist.',
+  'visualizer-edge': 'Shapes that move with your music.',
+  'photo-frame': 'One photo, or a folder that takes turns.',
+  'weather-current': 'The temperature now and where the sun is.',
+  'weather-forecast': 'The next few hours and days.',
+  'batteries-ring': 'Battery left in your laptop, buds and mouse.',
+  'system-telemetry': 'How hard your computer is working.',
+  'network-speed': 'Download and upload speed, live.',
+  'storage-drives': 'Space left on each drive.',
+  'quick-launch': 'Your favorite apps, one click away.',
+  'github-contrib': 'Your year of GitHub activity.',
+  'gaming-fps-hud': 'Live FPS, frametime, GPU, CPU and frame-pacing graph.',
+  'gaming-system-rings': 'Triple radial rings for CPU, GPU VRAM and RAM.',
+  'gaming-audio-reactive': '360-degree circular audio spectrum with centered clock.',
+  'gaming-quick-launch': 'One-click Game Dock for Steam, Discord, Spotify and more.',
+};

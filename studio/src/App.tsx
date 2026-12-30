@@ -1,15 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
 import { CloudWidgetStoreDrawer } from './components/CloudWidgetStoreDrawer';
 import { CommandPalette } from './components/CommandPalette';
+import { OnboardingModal } from './components/OnboardingModal';
 import { PackInspectorDrawer } from './components/PackInspectorDrawer';
-import { Sidebar } from './components/Sidebar';
+import { SettingsLayout } from './components/SettingsLayout';
 import { TitleBar } from './components/TitleBar';
-import {
-  AppearanceSection,
-  IslandSection,
-  TaskbarSection,
-} from './pages/AppearanceSections';
+import { CreatorsPage } from './pages/CreatorsPage';
+import { TaskbarPage } from './pages/TaskbarPage';
+import { IslandPage } from './pages/IslandPage';
 import {
   AgentsSection,
   CallsSection,
@@ -20,8 +19,20 @@ import {
 } from './pages/SystemSections';
 import { ToolsSection } from './pages/ToolsSection';
 import { WallpapersPage } from './pages/WallpapersPage';
-import { WidgetsSection } from './pages/WidgetsSection';
+import { WidgetsPage } from './pages/WidgetsPage';
 import { useDropStore } from './store/useDropStore';
+import type { NavTab } from './types/drop';
+
+const SETTINGS_PAGES: Partial<Record<NavTab, React.ReactNode>> = {
+  general: <GeneralSection />,
+  creators: <CreatorsPage />,
+  calls: <CallsSection />,
+  streaming: <StreamingSection />,
+  gaming: <GamingSection />,
+  agents: <AgentsSection />,
+  tools: <ToolsSection />,
+  keys: <KeysSection />,
+};
 
 const ACCEPTED_MEDIA_EXTS = /\.(mp4|webm|png|jpe?g|webp)$/i;
 
@@ -39,12 +50,15 @@ export const App: React.FC = () => {
   const clearToast = useDropStore((s) => s.clearToast);
 
   const [dragHovering, setDragHovering] = useState(false);
+  const mainRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     void bootstrap();
     const timer = window.setInterval(() => {
-      void pollStats();
-    }, 2000);
+      if (!document.hidden) {
+        void pollStats();
+      }
+    }, 2500);
     return () => window.clearInterval(timer);
   }, [bootstrap, pollStats]);
 
@@ -73,7 +87,13 @@ export const App: React.FC = () => {
             for (const extra of mediaPaths.slice(1)) {
               await importMediaByPath(extra, { applyNow: false });
             }
-            setActiveTab('wallpapers');
+            if (useDropStore.getState().activeTab === 'creators') {
+              window.dispatchEvent(
+                new CustomEvent('drop:creator-media-picked', { detail: mediaPaths[0] }),
+              );
+            } else {
+              setActiveTab('wallpapers');
+            }
             if (first) {
               showToast(
                 mediaPaths.length > 1
@@ -81,14 +101,14 @@ export const App: React.FC = () => {
                   : `Imported ${first.filename}`,
                 [
                   {
-                    label: 'Apply Now',
+                    label: 'Use now',
                     onClick: () => {
                       clearToast();
                       void applyLocalMediaWallpaper(first.path, first.filename);
                     },
                   },
                   {
-                    label: 'Add to Playlist',
+                    label: 'Add to playlist',
                     onClick: () => {
                       clearToast();
                       for (const p of mediaPaths) {
@@ -119,59 +139,52 @@ export const App: React.FC = () => {
     showToast,
   ]);
 
+  const settingsPage = SETTINGS_PAGES[activeTab];
+
+  // Each place opens at its top rather than wherever the last one was scrolled to.
+  useEffect(() => {
+    mainRef.current?.scrollTo(0, 0);
+  }, [activeTab]);
+
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#09090B] text-[#F4F4F5] select-none">
+    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-paper text-ink select-none">
       <TitleBar />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <Sidebar />
+      <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto px-14">
+        {activeTab === 'wallpapers' && <WallpapersPage />}
+        {activeTab === 'island' && <IslandPage />}
+        {activeTab === 'widgets' && <WidgetsPage />}
+        {activeTab === 'taskbar' && <TaskbarPage />}
+        {settingsPage && <SettingsLayout>{settingsPage}</SettingsLayout>}
+      </main>
 
-        <main className="flex-1 overflow-y-auto bg-[#09090B] px-8 pt-7 pb-10">
-          {activeTab === 'wallpapers' && <WallpapersPage />}
-          {activeTab === 'appearance' && <AppearanceSection />}
-          {activeTab === 'island' && <IslandSection />}
-          {activeTab === 'taskbar' && <TaskbarSection />}
-          {activeTab === 'widgets' && <WidgetsSection />}
-          {activeTab === 'calls' && <CallsSection />}
-          {activeTab === 'streaming' && <StreamingSection />}
-          {activeTab === 'gaming' && <GamingSection />}
-          {activeTab === 'agents' && <AgentsSection />}
-          {activeTab === 'tools' && <ToolsSection />}
-          {activeTab === 'keys' && <KeysSection />}
-          {activeTab === 'general' && <GeneralSection />}
-        </main>
-      </div>
-
-      {/* Global Media Drag-and-Drop Overlay */}
       {dragHovering && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm">
-          <div className="rounded-2xl border border-dashed border-white/35 bg-[#111115]/95 px-8 py-6 text-center">
-            <div className="text-[15px] font-medium text-[#F4F4F5]">
-              Drop media to import into Wallpapers
-            </div>
-            <div className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[#8E8E96]">
-              MP4 · WEBM · PNG · JPG · WEBP
-            </div>
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-paper/90">
+          <div className="border-2 border-dashed border-ink px-16 py-14 text-center">
+            <div className="font-display text-page">Drop it here</div>
+            <div className="mt-2 text-title text-mute">MP4, WebM, PNG, JPG or WebP</div>
           </div>
         </div>
       )}
 
-      {/* Drawers & Modals */}
       <PackInspectorDrawer />
       <CloudWidgetStoreDrawer />
       <CommandPalette />
+      <OnboardingModal />
       <AuthModal />
 
-      {/* Monochrome Toast Notification */}
       {toastMessage && (
-        <div className="animate-modal-pop fixed right-6 bottom-6 z-50 flex items-center gap-3 rounded-full border border-white/15 bg-[#111115] px-4 py-2 text-[12px] font-medium text-[#F4F4F5] shadow-xl">
-          <span>{toastMessage}</span>
+        <div
+          role="status"
+          className="animate-modal-pop fixed bottom-7 left-1/2 z-50 flex max-w-[640px] -translate-x-1/2 items-center gap-4 rounded-full bg-ink py-3 pr-4 pl-6 text-body font-medium text-paper shadow-[0_16px_40px_rgba(15,18,25,0.25)]"
+        >
+          <span className="pr-2">{toastMessage}</span>
           {toastActions.map((act) => (
             <button
               key={act.label}
               type="button"
               onClick={act.onClick}
-              className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#09090B] transition hover:bg-zinc-200"
+              className="h-8 shrink-0 rounded-full bg-paper px-3.5 text-body font-medium text-ink transition-colors hover:bg-line"
             >
               {act.label}
             </button>

@@ -86,10 +86,16 @@ use notifications::{NotificationsMirror, NOTIFY_EVT_NEW, WM_NOTIFY_EVENT};
 use pause_monitor::{pause_flags, PauseMonitor, OCCLUSION_TIMER_ID, WM_PAUSE_EVAL_REQUEST};
 use playtime::{format_duration, PlayTimeTracker};
 use quick_tools::{
-    get_battery_summary, get_power_mode, is_wifi_connected, launch_bluetooth_settings,
+    connect_wifi_profile, disconnect_wifi, get_battery_summary, get_power_mode,
+    is_night_light_enabled, is_wifi_connected, launch_bluetooth_settings,
     launch_night_light_settings, launch_screen_snip, launch_sound_settings, launch_wifi_settings,
-    set_power_mode, set_windows_toast_dnd, Eyedropper, WM_EYEDROPPER_RESULT,
+    list_bluetooth_devices, list_wifi_networks, query_radios_state, set_power_mode,
+    set_windows_toast_dnd, toggle_bluetooth_device_audio, toggle_night_light, toggle_radio_kind,
+    BtDeviceEntry, Eyedropper, WifiNetworkEntry, WM_EYEDROPPER_RESULT,
 };
+
+const WM_RADIO_STATE_REFRESH: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 249;
+const WM_CONTROLS_LISTS_READY: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 250;
 use serde_json::json;
 use start_menu::{
     execute_launch_target, system_lock, system_sleep, StartAction, StartMenuLauncher,
@@ -306,8 +312,35 @@ impl AppState {
         let pm = get_power_mode();
         let wifi = is_wifi_connected();
         let (has_bat, bat_pct, ac) = get_battery_summary();
+        let nl = is_night_light_enabled();
         self.island
             .set_system_status(pm, wifi, has_bat, bat_pct, ac);
+        self.island
+            .set_radio_and_display_status(None, None, Some(nl));
+        if !self.controller_hwnd.0.is_null() {
+            let hwnd_raw = self.controller_hwnd.0 as isize;
+            std::thread::spawn(move || {
+                let (w, b) = query_radios_state();
+                let wp = match w {
+                    Some(true) => 2usize,
+                    Some(false) => 1usize,
+                    None => 0usize,
+                };
+                let lp = match b {
+                    Some(true) => 2isize,
+                    Some(false) => 1isize,
+                    None => 0isize,
+                };
+                unsafe {
+                    let _ = PostMessageW(
+                        HWND(hwnd_raw as *mut c_void),
+                        WM_RADIO_STATE_REFRESH,
+                        WPARAM(wp),
+                        LPARAM(lp),
+                    );
+                }
+            });
+        }
     }
 
     fn sync_audio_devices_to_island(&mut self) {
@@ -918,9 +951,145 @@ impl AppState {
                     self.island.set_dnd_active(next);
                     set_windows_toast_dnd(next);
                 }
-                IslandAction::OpenNightLight => launch_night_light_settings(),
-                IslandAction::OpenWifiSettings => launch_wifi_settings(),
-                IslandAction::OpenBluetoothSettings => launch_bluetooth_settings(),
+                IslandAction::ToggleNightLight => {
+                    if let Some(next) = toggle_night_light() {
+                        self.island
+                            .set_radio_and_display_status(None, None, Some(next));
+                    } else {
+                        launch_night_light_settings();
+                    }
+                }
+                IslandAction::ToggleWifi => {
+                    let hwnd_raw = self.controller_hwnd.0 as isize;
+                    std::thread::spawn(move || {
+                        if let Err(e) = toggle_radio_kind(true) {
+                            log_warn(&format!("ToggleWifi failed ({e}); opening settings"));
+                            launch_wifi_settings();
+                        }
+                        let (w, b) = query_radios_state();
+                        let wp = match w {
+                            Some(true) => 2usize,
+                            Some(false) => 1usize,
+                            None => 0usize,
+                        };
+                        let lp = match b {
+                            Some(true) => 2isize,
+                            Some(false) => 1isize,
+                            None => 0isize,
+                        };
+                        unsafe {
+                            let _ = PostMessageW(
+                                HWND(hwnd_raw as *mut c_void),
+                                WM_RADIO_STATE_REFRESH,
+                                WPARAM(wp),
+                                LPARAM(lp),
+                            );
+                        }
+                    });
+                }
+                IslandAction::ToggleBluetooth => {
+                    let hwnd_raw = self.controller_hwnd.0 as isize;
+                    std::thread::spawn(move || {
+                        if let Err(e) = toggle_radio_kind(false) {
+                            log_warn(&format!("ToggleBluetooth failed ({e}); opening settings"));
+                            launch_bluetooth_settings();
+                        }
+                        let (w, b) = query_radios_state();
+                        let wp = match w {
+                            Some(true) => 2usize,
+                            Some(false) => 1usize,
+                            None => 0usize,
+                        };
+                        let lp = match b {
+                            Some(true) => 2isize,
+                            Some(false) => 1isize,
+                            None => 0isize,
+                        };
+                        unsafe {
+                            let _ = PostMessageW(
+                                HWND(hwnd_raw as *mut c_void),
+                                WM_RADIO_STATE_REFRESH,
+                                WPARAM(wp),
+                                LPARAM(lp),
+                            );
+                        }
+                    });
+                }
+                IslandAction::RefreshControlsLists => {
+                    let hwnd_raw = self.controller_hwnd.0 as isize;
+                    std::thread::spawn(move || {
+                        let w_nets = list_wifi_networks();
+                        let b_devs = list_bluetooth_devices();
+                        let boxed = Box::new((w_nets, b_devs));
+                        let ptr = Box::into_raw(boxed) as isize;
+                        unsafe {
+                            let _ = PostMessageW(
+                                HWND(hwnd_raw as *mut c_void),
+                                WM_CONTROLS_LISTS_READY,
+                                WPARAM(0),
+                                LPARAM(ptr),
+                            );
+                        }
+                    });
+                }
+                IslandAction::WifiConnect(profile) => {
+                    let hwnd_raw = self.controller_hwnd.0 as isize;
+                    std::thread::spawn(move || {
+                        if !connect_wifi_profile(&profile) {
+                            launch_wifi_settings();
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(450));
+                        let w_nets = list_wifi_networks();
+                        let b_devs = list_bluetooth_devices();
+                        let boxed = Box::new((w_nets, b_devs));
+                        unsafe {
+                            let _ = PostMessageW(
+                                HWND(hwnd_raw as *mut c_void),
+                                WM_CONTROLS_LISTS_READY,
+                                WPARAM(0),
+                                LPARAM(Box::into_raw(boxed) as isize),
+                            );
+                        }
+                    });
+                }
+                IslandAction::WifiDisconnect => {
+                    let hwnd_raw = self.controller_hwnd.0 as isize;
+                    std::thread::spawn(move || {
+                        let _ = disconnect_wifi();
+                        std::thread::sleep(std::time::Duration::from_millis(300));
+                        let w_nets = list_wifi_networks();
+                        let b_devs = list_bluetooth_devices();
+                        let boxed = Box::new((w_nets, b_devs));
+                        unsafe {
+                            let _ = PostMessageW(
+                                HWND(hwnd_raw as *mut c_void),
+                                WM_CONTROLS_LISTS_READY,
+                                WPARAM(0),
+                                LPARAM(Box::into_raw(boxed) as isize),
+                            );
+                        }
+                    });
+                }
+                IslandAction::BtToggleDevice(addr, connected) => {
+                    let hwnd_raw = self.controller_hwnd.0 as isize;
+                    std::thread::spawn(move || {
+                        if !toggle_bluetooth_device_audio(addr, connected) {
+                            launch_bluetooth_settings();
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(450));
+                        let w_nets = list_wifi_networks();
+                        let b_devs = list_bluetooth_devices();
+                        let boxed = Box::new((w_nets, b_devs));
+                        unsafe {
+                            let _ = PostMessageW(
+                                HWND(hwnd_raw as *mut c_void),
+                                WM_CONTROLS_LISTS_READY,
+                                WPARAM(0),
+                                LPARAM(Box::into_raw(boxed) as isize),
+                            );
+                        }
+                    });
+                }
                 IslandAction::OpenSoundSettings => launch_sound_settings(),
                 IslandAction::SetPowerMode(mode) => {
                     if let Ok(canon) = set_power_mode(mode) {
@@ -1262,6 +1431,7 @@ impl AppState {
                         "hide_on_fullscreen": icfg.hide_on_fullscreen,
                         "smart_dodge": icfg.smart_dodge,
                         "tuck_mode": icfg.tuck_mode,
+                        "nav_tabs": icfg.nav_tabs,
                         "tucked": self.island.is_tucked(),
                         "reminders_over_fullscreen": icfg.reminders_over_fullscreen,
                         "clipboard_alerts": icfg.clipboard_alerts,
@@ -1773,6 +1943,13 @@ impl AppState {
                 if let Some(arr) = p.get("bento_cards") {
                     if let Ok(parsed) = serde_json::from_value::<Vec<String>>(arr.clone()) {
                         icfg.bento_cards = parsed.into_iter().take(4).collect();
+                    }
+                }
+                if let Some(arr) = p.get("nav_tabs") {
+                    if let Ok(parsed) = serde_json::from_value::<Vec<String>>(arr.clone()) {
+                        if !parsed.is_empty() {
+                            icfg.nav_tabs = parsed.into_iter().take(10).collect();
+                        }
                     }
                 }
                 if let Some(arr) = p.get("todo_items") {
@@ -3679,6 +3856,32 @@ unsafe extern "system" fn controller_wnd_proc(
                 app.clipboard.copy_text_silently(&hex, true);
                 app.sync_clipboard_to_island();
                 app.island.show_alert("Picked Color", &hex, &hex);
+            }
+            LRESULT(0)
+        }
+
+        WM_RADIO_STATE_REFRESH => {
+            let wifi = match wparam.0 {
+                2 => Some(true),
+                1 => Some(false),
+                _ => None,
+            };
+            let bt = match lparam.0 {
+                2 => Some(true),
+                1 => Some(false),
+                _ => None,
+            };
+            app.island
+                .set_radio_and_display_status(wifi, bt, Some(is_night_light_enabled()));
+            LRESULT(0)
+        }
+
+        WM_CONTROLS_LISTS_READY => {
+            if lparam.0 != 0 {
+                let boxed = unsafe {
+                    Box::from_raw(lparam.0 as *mut (Vec<WifiNetworkEntry>, Vec<BtDeviceEntry>))
+                };
+                app.island.set_controls_lists(boxed.0, boxed.1);
             }
             LRESULT(0)
         }

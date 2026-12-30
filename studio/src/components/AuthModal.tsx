@@ -6,6 +6,7 @@ import {
   signInWithEmail,
   signUpWithEmail,
 } from '../lib/supabase';
+import { useEscape } from '../lib/useEscape';
 import { useDropStore } from '../store/useDropStore';
 
 export const AuthModal: React.FC = () => {
@@ -18,6 +19,7 @@ export const AuthModal: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  useEscape(open, () => setOpen(false));
   const [error, setError] = useState<string | null>(null);
 
   if (!open) return null;
@@ -46,35 +48,36 @@ export const AuthModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4"
       onClick={() => setOpen(false)}
     >
       <form
         onSubmit={(e) => void submit(e)}
         onClick={(e) => e.stopPropagation()}
-        className="animate-modal-pop w-full max-w-sm space-y-4 rounded-2xl border border-white/[0.08] bg-[#111115] p-5"
+        className="animate-modal-pop w-full max-w-sm space-y-4 rounded-[2px] border border-line bg-paper p-7"
       >
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-[15px] font-semibold text-[#F4F4F5]">
-              {mode === 'signin' ? 'Sign In to Drop Cloud' : 'Create Drop Account'}
+            <h2 className="font-display text-section text-ink">
+              {mode === 'signin' ? 'Sign in' : 'Create an account'}
             </h2>
-            <p className="mt-0.5 text-[12px] text-[#8E8E96]">
-              Sync bookmarks and cloud widget codes across devices.
+            <p className="mt-0.5 text-body text-mute">
+              Keeps your bookmarks on every PC you use.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setOpen(false)}
-            className="text-[#686870] hover:text-[#F4F4F5]"
+            aria-label="Close"
+            className="text-mute hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {!isSupabaseConfigured && (
-          <div className="rounded-xl border border-white/[0.07] bg-[#09090B] px-3 py-2 text-[11.5px] text-[#8E8E96]">
-            Supabase credentials are not configured in `.env`. Offline mode remains active.
+          <div className="rounded-[2px] border border-line bg-wash px-3 py-2 text-caption text-mute">
+            Accounts are not set up in this build. Everything else still works.
           </div>
         )}
 
@@ -85,7 +88,7 @@ export const AuthModal: React.FC = () => {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Email address"
-            className="w-full rounded-xl border border-white/[0.08] bg-[#141418] px-3.5 py-2 text-[13px] text-[#F4F4F5] placeholder-[#686870] focus:border-white/25 focus:outline-none"
+            className="h-10 w-full rounded-full border border-edge bg-paper px-4 text-body text-ink focus:border-ink"
           />
           <input
             type="password"
@@ -93,22 +96,22 @@ export const AuthModal: React.FC = () => {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Password"
-            className="w-full rounded-xl border border-white/[0.08] bg-[#141418] px-3.5 py-2 text-[13px] text-[#F4F4F5] placeholder-[#686870] focus:border-white/25 focus:outline-none"
+            className="h-10 w-full rounded-full border border-edge bg-paper px-4 text-body text-ink focus:border-ink"
           />
         </div>
 
-        {error && <div className="text-[12px] text-red-400">{error}</div>}
+        {error && <div className="text-body text-danger">{error}</div>}
 
         <div className="flex items-center justify-between pt-1">
           <button
             type="button"
             onClick={() => setMode(mode === 'signin' ? 'signup' : 'signin')}
-            className="text-[12px] text-[#8E8E96] hover:text-[#F4F4F5]"
+            className="text-body text-mute hover:text-ink"
           >
             {mode === 'signin' ? 'Create account' : 'Have an account? Sign in'}
           </button>
           <ActionButton type="submit" size="sm" variant="primary" disabled={busy}>
-            {busy ? 'Working…' : mode === 'signin' ? 'Sign In' : 'Sign Up'}
+            {busy ? 'Working…' : mode === 'signin' ? 'Sign in' : 'Create'}
           </ActionButton>
         </div>
       </form>

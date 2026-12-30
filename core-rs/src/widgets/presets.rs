@@ -355,6 +355,100 @@ pub fn build_preset_instances(
                 make_inst("preset_sonoma_activity", "system-telemetry", WidgetSize::Medium, right_x, row1, "liquid_glass", None),
             ])
         }
+        "gaming_hud" => {
+            let hero_w = 480;
+            let med_w = 344;
+            let wide_w = 524;
+            let wide_h = 136;
+            let left_x = m;
+            let right_x = (w - m - med_w).max(left_x + med_w + gap);
+            let dock_y = (h - m - wide_h).max(top + 220);
+            Some(vec![
+                make_inst(
+                    "preset_gaming_clock",
+                    "clock-aesthetic",
+                    WidgetSize::Hero,
+                    ((w - hero_w) / 2).max(m),
+                    top + 12,
+                    "frameless",
+                    Some(json!({ "preset": "mond_stencil", "ink": "light" })),
+                ),
+                make_inst(
+                    "preset_gaming_fps",
+                    "gaming-fps-hud",
+                    WidgetSize::Medium,
+                    left_x,
+                    top,
+                    "liquid_glass",
+                    None,
+                ),
+                make_inst(
+                    "preset_gaming_rings",
+                    "gaming-system-rings",
+                    WidgetSize::Medium,
+                    right_x,
+                    top,
+                    "liquid_glass",
+                    None,
+                ),
+                make_inst(
+                    "preset_gaming_dock",
+                    "gaming-quick-launch",
+                    WidgetSize::Wide,
+                    ((w - wide_w) / 2).max(m),
+                    dock_y,
+                    "liquid_glass",
+                    None,
+                ),
+            ])
+        }
+        "gaming_setup" => {
+            let hero_w = 480;
+            let wide_w = 524;
+            let wide_h = 136;
+            let small = 164;
+            let med_w = 344;
+            let bottom_small_y = (h - m - small).max(top + 220);
+            let bottom_vis_y = (h - m - wide_h).max(top + 240);
+            Some(vec![
+                make_inst(
+                    "preset_gsetup_clock",
+                    "clock-aesthetic",
+                    WidgetSize::Hero,
+                    ((w - hero_w) / 2).max(m),
+                    top + 16,
+                    "frameless",
+                    Some(json!({ "preset": "anime_glow", "ink": "light", "glow": true })),
+                ),
+                make_inst(
+                    "preset_gsetup_vis_circle",
+                    "gaming-audio-reactive",
+                    WidgetSize::Small,
+                    m,
+                    bottom_small_y,
+                    "frameless",
+                    None,
+                ),
+                make_inst(
+                    "preset_gsetup_vis_edge",
+                    "visualizer-edge",
+                    WidgetSize::Wide,
+                    ((w - wide_w) / 2).max(m + small + gap),
+                    bottom_vis_y,
+                    "frameless",
+                    Some(json!({ "anchor": "bottom_rising", "ink": "light" })),
+                ),
+                make_inst(
+                    "preset_gsetup_media",
+                    "media-badge",
+                    WidgetSize::Medium,
+                    (w - m - med_w).max(m + small + wide_w + gap * 2),
+                    bottom_small_y,
+                    "frameless",
+                    Some(json!({ "ink": "light" })),
+                ),
+            ])
+        }
         "clean_slate" => Some(Vec::new()),
         _ => None,
     }
